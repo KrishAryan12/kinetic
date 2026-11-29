@@ -82,6 +82,7 @@ fun AppShell() {
         metric = { nav.navigate("metric/$it") }, sleep = { nav.navigate("sleep") }, recovery = { nav.navigate("recovery") },
         timeline = { tab(Tab.TIMELINE.route) }, log = { tab(Tab.LOG.route) }, system = { tab(Tab.SYSTEM.route) },
         sync = { SyncScheduler.syncNow(ctx, "manual") },
+        calendar = { nav.navigate("calendar") },
     )
     val openActivity: (String) -> Unit = { key -> nav.navigate("activity/" + android.net.Uri.encode(key)) }
     val logNav = LogNav(
@@ -109,6 +110,7 @@ fun AppShell() {
             composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
             composable(Tab.SYSTEM.route) { DataHealthRoute() }
             composable(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
+            composable("calendar", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.today.CalendarRoute(onBack = { nav.popBackStack() }) }
             composable("relation/{x}/{y}/{lag}", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { RelationRoute(onBack = { nav.popBackStack() }) }
             composable(Tab.LOG.route) { LogRoute(logNav) }
             composable(

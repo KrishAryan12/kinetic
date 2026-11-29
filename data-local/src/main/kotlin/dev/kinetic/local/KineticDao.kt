@@ -119,6 +119,10 @@ interface KineticDao {
     @Query("SELECT * FROM session_note WHERE remoteName = :name") suspend fun note(name: String): SessionNoteEntity?
     @Query("SELECT * FROM session_note") fun observeNotes(): Flow<List<SessionNoteEntity>>
 
+    @Upsert suspend fun upsertCalendarRule(e: CalendarRuleEntity)
+    @Query("DELETE FROM calendar_rule WHERE titleKey = :key") suspend fun deleteCalendarRule(key: String)
+    @Query("SELECT * FROM calendar_rule") fun observeCalendarRules(): Flow<List<CalendarRuleEntity>>
+
     @Upsert suspend fun upsertTag(e: TagEntity)
     @Query("SELECT COUNT(*) FROM tag") suspend fun tagCount(): Int
     @Query("SELECT * FROM tag WHERE archived = 0 ORDER BY sort, name") fun observeTags(): Flow<List<TagEntity>>

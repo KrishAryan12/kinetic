@@ -157,3 +157,7 @@ data class TagEntity(@PrimaryKey val name: String, val createdMs: Long, val sort
 
 @Entity(tableName = "tag_mark", primaryKeys = ["tag", "localEpochDay"], indices = [Index(value = ["localEpochDay"])])
 data class TagMarkEntity(val tag: String, val localEpochDay: Long, val atMs: Long)
+
+/** Your calendar category correction for a normalised event title. Always wins over the rules. */
+@Entity(tableName = "calendar_rule")
+data class CalendarRuleEntity(@PrimaryKey val titleKey: String, val category: String, val updatedMs: Long)

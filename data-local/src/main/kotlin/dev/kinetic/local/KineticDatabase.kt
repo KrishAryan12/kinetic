@@ -20,11 +20,11 @@ import javax.crypto.spec.GCMParameterSpec
     entities = [
         SampleEntity::class, MinuteAggEntity::class, SessionEntity::class, DailyEntity::class,
         SyncStateEntity::class, RawPayloadEntity::class, SyncRunEntity::class,
-        LogEntity::class, SessionNoteEntity::class, TagEntity::class, TagMarkEntity::class,
+        LogEntity::class, SessionNoteEntity::class, TagEntity::class, TagMarkEntity::class, CalendarRuleEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class KineticDatabase : RoomDatabase() {
     abstract fun dao(): KineticDao

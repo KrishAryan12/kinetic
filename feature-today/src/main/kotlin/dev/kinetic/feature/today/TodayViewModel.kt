@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import javax.inject.Inject
@@ -35,12 +36,14 @@ sealed interface TodayUi {
         val hr: List<Pair<Long, Double>>,
         val lastSyncMs: Long?,
         val fake: Boolean,
+        val plan: dev.kinetic.analytics.Brief? = null,
+        val calendarOn: Boolean = false,
     ) : TodayUi
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class TodayViewModel @Inject constructor(private val repo: HealthRepository, settings: Settings) : ViewModel() {
+class TodayViewModel @Inject constructor(private val repo: HealthRepository, settings: Settings, private val cal: dev.kinetic.local.CalendarRepository) : ViewModel() {
     private val minute = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000) } }
 
     val ui: StateFlow<TodayUi> = minute.map { repo.today() }.distinctUntilChanged().flatMapLatest { date -> build(date) }
@@ -57,11 +60,17 @@ class TodayViewModel @Inject constructor(private val repo: HealthRepository, set
         val lastNight = repo.nights(1, date).map { ns ->
             ns.filter { it.mainSleep && it.endMs >= start - 6 * 3_600_000L }.maxByOrNull { it.endMs }?.let(SleepCalc::stats)
         }
-        val trace: Flow<List<TraceSpan>> = repo.sessions(start, end).map { DayTrace.build(it, start, end) }
-        return combine(series, lastNight, trace, repo.heartRate(start, end), repo.lastSyncMs) { s, ln, tr, hr, sync ->
-            val anything = s.values.any { l -> l.any { it.value != null } } || tr.isNotEmpty() || hr.isNotEmpty()
-            if (!anything) TodayUi.Empty(false)
-            else TodayUi.Ready(date, System.currentTimeMillis(), start, TodayModel.build(date.toEpochDay(), s, ln, tr), hr, sync, false)
+        val calSessions = cal.events(start, end).map { evs ->
+            evs.filter { !it.event.allDay && it.event.busy }.map { dev.kinetic.analytics.RawSession("c:${it.event.id}", "calendar", it.category.name, it.event.title, it.event.startMs, it.event.endMs, true) }
         }
+        val trace: Flow<List<TraceSpan>> = combine(repo.sessions(start, end), calSessions) { a, b -> DayTrace.build(a + b, start, end) }
+        val ready = combine(series, lastNight, trace, repo.heartRate(start, end), repo.lastSyncMs) { s, ln, tr, hr, sync ->
+            val anything = s.values.any { l -> l.any { it.value != null } } || tr.any { it.lane != dev.kinetic.analytics.Lane.CALENDAR } || hr.isNotEmpty()
+            if (!anything) TodayUi.Empty(false)
+            else TodayUi.Ready(date, System.currentTimeMillis(), start, TodayModel.build(date.toEpochDay(), s, ln, tr.filter { it.lane != dev.kinetic.analytics.Lane.CALENDAR }).copy(trace = tr), hr, sync, false)
+        }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 1)
+        val score = ready.map { ((it as? TodayUi.Ready)?.facts?.recovery as? dev.kinetic.analytics.RecoveryResult.Score)?.value }.distinctUntilChanged()
+        val need = ready.map { (it as? TodayUi.Ready)?.facts?.sleepNeedMin }.distinctUntilChanged()
+        return combine(ready, cal.brief(date, score, need), cal.connected) { u, b, on -> if (u is TodayUi.Ready) u.copy(plan = b, calendarOn = on) else u }
     }
 }

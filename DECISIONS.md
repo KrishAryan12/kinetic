@@ -55,3 +55,10 @@
 | 2026-11-30 | The installed build is a release build (R8, profile installer) signed with the debug key | Debug Compose is several times slower; same key keeps OAuth and in-place updates working |
 | 2026-11-30 | Entrance cascade capped at ~210 ms and not replayed on revisits | Felt sluggish; content should be there when you come back |
 | 2026-11-30 | Today recomputes when the date changes, not every minute | It rebuilt every query once a minute |
+| 2026-11-30 | Calendar read live from CalendarContract; titles never copied into Kinetic's database | Least data: only your corrections (normalised title → category) are stored, encrypted |
+| 2026-11-30 | READ_CALENDAR only; no write permission declared at all | "Never create or change events" is enforced by the manifest, not just the code |
+| 2026-11-30 | Classification is rules, then attendees, then other; AI classification deferred to Phase 6 | Gemini Nano setup lands with food photos; corrections already win and are remembered |
+| 2026-11-30 | Bedtime counts back from tomorrow's first event before 13:00 (60/90 min prep, 15 min to fall asleep) | Simple, explainable; falls back to your usual wake time |
+| 2026-11-30 | Event heart rate is compared with that day's resting HR, sport and workouts excluded | A pattern view with sample sizes, explicitly not a stress score |
+| 2026-11-30 | Fake mode has a sample calendar that matches the fake band data | Makes the brief and the impact view demonstrable without real calendar access |
+| 2026-11-30 | Database v3 adds calendar_rule (auto-migration, tested from v1) | Additive |

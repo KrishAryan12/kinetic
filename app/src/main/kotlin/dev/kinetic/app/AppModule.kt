@@ -23,7 +23,10 @@ object AppModule {
     @Provides @Singleton fun holder(@ApplicationContext c: Context) = DatabaseHolder(c)
     @Provides @Singleton fun repo(h: DatabaseHolder) = dev.kinetic.local.HealthRepository(h)
     @Provides @Singleton fun logs(h: DatabaseHolder) = dev.kinetic.local.LogRepository(h)
-    @Provides @Singleton fun explore(h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, s: Settings) = dev.kinetic.local.ExploreRepository(h, r, s)
+    @Provides @Singleton fun calendar(@ApplicationContext c: Context, h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, s: Settings) =
+        dev.kinetic.local.CalendarRepository(h, r, s, dev.kinetic.calendar.ProviderCalendarSource(c), dev.kinetic.calendar.FakeCalendarSource())
+    @Provides @Singleton fun explore(h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, s: Settings, cal: dev.kinetic.local.CalendarRepository) =
+        dev.kinetic.local.ExploreRepository(h, r, s, cal.features)
     @Provides @Singleton fun http(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 }

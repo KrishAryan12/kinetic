@@ -32,7 +32,7 @@ class LogStoreTest {
      * Builds a real version-1 file from the exported schema (schemas/.../1.json), then opens it with the v2 database:
      * Room runs the auto-migration and validates the result against the v2 schema.
      */
-    @Test fun migration1to2KeepsDataAndAddsTables() {
+    @Test fun migrationsFromV1KeepDataAndAddTables() {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
         val file = ctx.getDatabasePath("mig.db").apply { parentFile?.mkdirs(); delete() }
         val schema = org.json.JSONObject(java.io.File("schemas/dev.kinetic.local.KineticDatabase/1.json").readText()).getJSONObject("database")
@@ -52,7 +52,9 @@ class LogStoreTest {
         try {
             v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM sync_run").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
             v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM log").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
-            assertEquals(2, v2.openHelper.readableDatabase.version)
+            // Auto-migrations run v1 → v2 → v3 (calendar_rule).
+            v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM calendar_rule").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+            assertEquals(3, v2.openHelper.readableDatabase.version)
         } finally { v2.close() }
     }
 

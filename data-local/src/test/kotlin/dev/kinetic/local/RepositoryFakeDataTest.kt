@@ -13,6 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -96,5 +97,32 @@ class RepositoryFakeDataTest {
         assertTrue(r.matrix.features.size >= 15)
         assertTrue(r.relations.isNotEmpty())
         assertTrue("too slow: $ms ms", ms < 20_000)
+    }
+
+    @Test fun calendarBriefCorrectionsAndFeatures() = runTest {
+        val (repo, _) = synced()
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val h = DatabaseHolder.forTest(db, ctx)
+        val settings = Settings(ctx); settings.setFake(true)
+        val fakeCal = dev.kinetic.calendar.FakeCalendarSource()
+        val cal = CalendarRepository(h, repo, settings, fakeCal, fakeCal)
+        assertTrue(cal.connected.first())
+        // A Monday always has badminton in the sample calendar.
+        var day = repo.today(); while (day.dayOfWeek != java.time.DayOfWeek.MONDAY) day = day.minusDays(1)
+        val brief = cal.brief(day, kotlinx.coroutines.flow.flowOf(25), kotlinx.coroutines.flow.flowOf(450)).first()!!
+        assertTrue(brief.today.any { it.category == dev.kinetic.analytics.CalCategory.SPORT })
+        assertNotNull(brief.bedtime) // Tuesday standup 10:00, or usual wake
+        // Correction persists and wins.
+        cal.correct("Standup", dev.kinetic.analytics.CalCategory.FOCUS)
+        val evs = cal.events(repo.dayStartMs(day), repo.dayStartMs(day.plusDays(1))).first()
+        assertEquals(dev.kinetic.analytics.CalCategory.FOCUS, evs.first { it.event.title == "Standup" }.category)
+        cal.correct("Standup", null)
+        assertEquals(dev.kinetic.analytics.CalCategory.MEETING, cal.events(repo.dayStartMs(day), repo.dayStartMs(day.plusDays(1))).first().first { it.event.title == "Standup" }.category)
+        // Explore gets calendar features.
+        val feats = cal.features.features(day.minusDays(30).toEpochDay(), day.toEpochDay()).first()
+        assertTrue(feats.any { it.first.key == "cal:meeting_min" })
+        val imp = cal.impact().first()!!
+        println("calendar impact: events=${imp.events} cats=${imp.byCategory} sleep=${imp.sleep}")
+        assertTrue(imp.events > 20)
     }
 }

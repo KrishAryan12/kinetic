@@ -15,13 +15,14 @@ object DayTrace {
             val lane = when {
                 s.kind == "sleep" -> Lane.SLEEP
                 s.kind == "nutrition-log" -> Lane.FOOD
+                s.kind == "calendar" -> Lane.CALENDAR
                 s.subtype == "MOTORCYCLE" || s.subtype == "DRIVING" -> Lane.RIDE
                 else -> Lane.ACTIVITY
             }
             TraceSpan(
                 id = s.id, label = label(s), lane = lane,
                 startMs = maxOf(s.startMs, dayStartMs), endMs = minOf(s.endMs, dayEndMs),
-                auto = !s.manual && s.kind != "sleep", detail = s.subtype,
+                auto = !s.manual && s.kind != "sleep" && s.kind != "calendar", detail = s.subtype,
             )
         }.sortedBy { it.startMs }
 

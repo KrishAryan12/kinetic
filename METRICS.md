@@ -143,3 +143,50 @@ finding, and social jetlag of 60 min or more.
 - Each insight states what changed, by how much, compared with what, and the confidence.
 - All text is templated from numbers, and an empty list is a valid answer.
 - Tested in `InsightsTest`.
+
+## Calendar classification v1 (`analytics/Calendar.kt`)
+Categories are meeting, focus work, travel, sport, social and other. An event is classified in this order:
+1. **Your correction for that title.** Titles are normalised: lower case, letters only, so "Badminton w/ Rahul 2"
+   and "badminton w rahul" share one correction. Stored in the encrypted database.
+2. **Keyword rules** on title and location, in a fixed order: travel, sport, social, focus, meeting. Matching is on
+   whole words only, so "brunch" isn't "run".
+3. **Two or more other attendees:** meeting.
+4. **Otherwise:** other.
+
+On-device AI classification (PROMPT: "AI second") is deferred until Phase 6 has the Gemini Nano setup. Rules
+plus your corrections cover it until then. Tested in `CalendarTest`.
+
+## Morning brief v1 (`MorningBrief`)
+- **Per upcoming sport event (at most 2):**
+  - Recovery < 34: "…, recovery is low (n): consider a lighter session."
+  - Recovery ≥ 67: "a good day to push."
+  - Otherwise: "around your baseline."
+- **Travel:** the next travel event.
+- **Meetings:** if meetings total ≥ 3 h, the total and the longest free stretch of ≥ 45 min.
+- **Otherwise:** events left today and the next one. With no events: "Nothing on your calendar today."
+- **Bedtime:**
+  - Wake target = tomorrow's first timed event before 13:00, minus 60 min prep (90 for travel). If there's no early
+    event, or the event comes after your usual wake time (median of the last 14 main sleeps, needs 5), the usual
+    wake time is used.
+  - Bed = wake − sleep need − 15 min to fall asleep.
+  - Sleep need is the same one Today uses.
+
+## Calendar features for Explore (`CalendarFeatures`)
+- Per local day:
+  - Minutes of meetings, focus, travel, social and sport.
+  - Event count.
+  - First event start and last event end, as clock times.
+- Days with no events are 0, because the calendar is known to be readable for those days. They feed the relations
+  engine as the Calendar group.
+
+## Calendar impact v1 (`CalendarImpact`, "after the fact")
+- **Heart rate:** for past timed events of 10 min to 6 h, average heart rate during the event minus that day's
+  resting heart rate.
+  - Needs at least 5 readings in the event.
+  - Time inside recorded exercise is skipped, and sport events are excluded.
+  - Results are the median per category, per time of day and per recurring series (at least 4 with readings).
+  - Groups of fewer than 3 are hidden, and sample sizes are always shown.
+  - Not adjusted for movement or posture, and labelled as such.
+- **Sleep the night after:** the mean asleep minutes after days with vs without a category, with a Welch t-test.
+  Coloured only when p < 0.05.
+

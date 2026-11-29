@@ -66,6 +66,7 @@ data class TodayNav(
     val log: () -> Unit,
     val system: () -> Unit,
     val sync: () -> Unit,
+    val calendar: () -> Unit = {},
 )
 
 fun KineticColors.of(s: Signal): Color = when (s) {
@@ -179,6 +180,9 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                 PrimaryButton("Log something", nav.log, Modifier.weight(1.4f))
                 SecondaryButton("Sync", nav.sync, Modifier.weight(1f))
             }
+
+            // Plan (calendar)
+            PlanSection(u, nav)
 
             // Your day
             SectionLabel("Your day", Modifier.reveal(5), trailing = "Open timeline ›")
@@ -304,4 +308,58 @@ fun syncAge(ms: Long?, now: Long): String {
     if (ms == null) return "not synced yet"
     val m = (now - ms) / 60_000
     return when { m < 1 -> "synced just now"; m < 60 -> "synced $m min ago"; m < 48 * 60 -> "synced ${m / 60} h ago"; else -> "synced ${m / 1440} d ago" }
+}
+
+fun KineticColors.of(c: dev.kinetic.analytics.CalCategory): Color = when (c) {
+    dev.kinetic.analytics.CalCategory.MEETING -> sleep
+    dev.kinetic.analytics.CalCategory.FOCUS -> recovery
+    dev.kinetic.analytics.CalCategory.TRAVEL -> warn
+    dev.kinetic.analytics.CalCategory.SPORT -> strain
+    dev.kinetic.analytics.CalCategory.SOCIAL -> food
+    dev.kinetic.analytics.CalCategory.OTHER -> textDim
+}
+
+@Composable
+private fun PlanSection(u: TodayUi.Ready, nav: TodayNav) {
+    val c = Kinetic.colors
+    val zone = java.time.ZoneId.systemDefault()
+    val hhmm = DateTimeFormatter.ofPattern("HH:mm")
+    SectionLabel("Today's plan", Modifier.reveal(5), trailing = if (u.calendarOn) "Calendar ›" else null)
+    val b = u.plan
+    if (!u.calendarOn || b == null) {
+        Card(Modifier.fillMaxWidth().reveal(5), onClick = nav.calendar, label = "Connect calendar") {
+            Column {
+                Text("Connect your calendar", style = KineticType.bodyStrong, color = c.text)
+                Text("Kinetic puts recovery next to what's planned and suggests a bedtime from tomorrow's first event. It only reads your calendar and never changes it.",
+                    style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        return
+    }
+    Card(Modifier.fillMaxWidth().reveal(5), onClick = nav.calendar, label = "Open calendar") {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+            b.lines.forEach { Text(it, style = KineticType.body, color = c.text) }
+            val timed = b.today.filter { !it.event.allDay }.sortedBy { it.event.startMs }
+            if (timed.isNotEmpty()) Spacer(Modifier.height(Space.s))
+            timed.take(6).forEach { e ->
+                val past = e.event.endMs < u.nowMs
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                    Text(java.time.Instant.ofEpochMilli(e.event.startMs).atZone(zone).format(hhmm), style = KineticType.label.copy(fontFeatureSettings = "tnum"),
+                        color = if (past) c.textFaint else c.textDim, modifier = Modifier.width(52.dp))
+                    Box(Modifier.size(8.dp).clip(Radius.pill).background(c.of(e.category).copy(alpha = if (past) 0.4f else 1f)))
+                    Text(e.event.title, style = KineticType.label, color = if (past) c.textFaint else c.text, maxLines = 1, modifier = Modifier.padding(start = Space.s).weight(1f))
+                    Text(e.category.label, style = KineticType.micro, color = c.textFaint)
+                }
+            }
+            if (timed.size > 6) Text("+${timed.size - 6} more", style = KineticType.micro, color = c.textFaint)
+            b.bedtime?.let { bt ->
+                Spacer(Modifier.height(Space.s))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("Bedtime tonight", style = KineticType.label, color = c.textDim, modifier = Modifier.weight(1f))
+                    Text(java.time.Instant.ofEpochMilli(bt.bedMs).atZone(zone).format(hhmm), style = KineticType.headline.copy(fontFeatureSettings = "tnum"), color = c.sleep)
+                }
+                Text(bt.reason, style = KineticType.micro, color = c.textFaint)
+            }
+        }
+    }
 }

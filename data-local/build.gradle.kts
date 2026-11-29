@@ -17,6 +17,7 @@ room { schemaDirectory("$projectDir/schemas") }
 
 dependencies {
     api(project(":data-health"))
+    api(project(":data-calendar"))
     implementation(project(":analytics"))
     api(libs.room.runtime)
     implementation(libs.room.ktx)
