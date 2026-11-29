@@ -90,14 +90,30 @@ class Probe(private val client: HealthClient, private val outDir: File, private 
         val report = StringBuilder("# Kinetic Phase 0 data report\nGenerated $now, window $days days, zone $zone\n\n")
         val spansByType = mutableMapOf<String, List<Span>>()
         val exercises = JSONArray()
+        val hrByCtx = mutableMapOf<String, ArrayList<Span>>()
         for (t in Types.ALL) {
             log("Pulling ${t.id}…")
-            val (points, how) = pullType(t, from, now)
-            File(outDir, "raw_${t.id}.json").writeText(points.toString(1))
-            val spans = (0 until points.length()).mapNotNull { spanOf(points.getJSONObject(it)) }
+            // Stream pages: write each as one compact JSON line, keep only spans in memory (OOM fix).
+            val rawFile = File(outDir, "raw_${t.id}.jsonl").apply { delete() }
+            File(outDir, "raw_${t.id}.json").delete()
+            val spans = ArrayList<Span>()
+            var bytes = 0L
+            val how = pullType(t, from, now) { page ->
+                val s = page.toString(); bytes += s.length
+                rawFile.appendText(s + "\n")
+                for (i in 0 until page.length()) {
+                    val p = page.getJSONObject(i)
+                    val sp = spanOf(p) ?: continue
+                    spans += sp
+                    if (t.id == "exercise") exercises.put(p)
+                    if (t.id == "heart-rate") {
+                        val ctx = p.optJSONObject("heartRate")?.optJSONObject("metadata")?.optString("motionContext")?.ifBlank { null } ?: "NONE"
+                        hrByCtx.getOrPut(ctx) { ArrayList() }.add(sp)
+                    }
+                }
+            }
             spansByType[t.id] = spans
-            if (t.id == "exercise") for (i in 0 until points.length()) exercises.put(points.get(i))
-            val line = "- **${t.id}** via $how: ${Stats.compute(spans, now).describe()}"
+            val line = "- **${t.id}** via $how: ${Stats.compute(spans, now).describe()}  raw=${bytes / 1024} KB"
             report.appendLine(line); log(line)
         }
         report.appendLine("\n## Heart-rate sampling inside exercise sessions")
@@ -110,14 +126,7 @@ class Probe(private val client: HealthClient, private val outDir: File, private 
             report.appendLine("- ${ex.optString("exerciseType")} \"${ex.optString("displayName")}\" ${w.start}: HR n=${s.count}, median step=${s.medianStepSec ?: "–"}s, p90=${s.p90StepSec ?: "–"}s")
         }
         report.appendLine("\n## Heart-rate sampling by motionContext")
-        val raw = JSONArray(File(outDir, "raw_heart-rate.json").readText())
-        val byCtx = mutableMapOf<String, MutableList<Span>>()
-        for (i in 0 until raw.length()) {
-            val p = raw.getJSONObject(i)
-            val ctx = p.optJSONObject("heartRate")?.optJSONObject("metadata")?.optString("motionContext", "NONE") ?: "NONE"
-            spanOf(p)?.let { byCtx.getOrPut(ctx) { mutableListOf() }.add(it) }
-        }
-        byCtx.forEach { (k, v) -> report.appendLine("- $k: ${Stats.compute(v, now).describe()}") }
+        hrByCtx.forEach { (k, v) -> report.appendLine("- $k: ${Stats.compute(v, now).describe()}") }
         report.appendLine("\n## History depth")
         for (id in listOf("heart-rate", "steps", "daily-resting-heart-rate", "sleep", "exercise")) report.appendLine("- $id: ${historyDepth(Types.ALL.first { it.id == id })}")
         val text = report.toString()
@@ -126,7 +135,15 @@ class Probe(private val client: HealthClient, private val outDir: File, private 
         return text
     }
 
+    /** Collecting variant for small result sets (exercise listings, own writes). */
     private suspend fun pullType(t: TypeSpec, from: Instant, to: Instant, family: String? = null): Pair<JSONArray, String> {
+        val all = JSONArray()
+        val how = pullType(t, from, to, family) { page -> for (i in 0 until page.length()) all.put(page.get(i)) }
+        return all to how
+    }
+
+    /** Streams every page of [t] in [from, to) to [onPage]; returns how the data was fetched. */
+    private suspend fun pullType(t: TypeSpec, from: Instant, to: Instant, family: String? = null, onPage: (JSONArray) -> Unit): String {
         val errors = mutableListOf<String>()
         val tries = buildList {
             learned[t.id]?.let { add(Kind.INTERVAL to it) }
@@ -135,11 +152,10 @@ class Probe(private val client: HealthClient, private val outDir: File, private 
         for ((kind, ff) in tries) {
             if (kind == Kind.ROLLUP) {
                 val r = client.rollUp(t.id, from.toString(), to.toString(), 3600)
-                if (r.ok) return r.json().optJSONArray("rollupDataPoints").orEmpty() to "rollUp(1h)"
+                if (r.ok) { onPage(r.json().optJSONArray("rollupDataPoints").orEmpty()); return "rollUp(1h)" }
                 errors += "rollUp ${errorLine(r)}"; continue
             }
             ff!!
-            val all = JSONArray()
             var token: String? = null
             var pages = 0
             var failed: HttpResult? = null
@@ -147,19 +163,20 @@ class Probe(private val client: HealthClient, private val outDir: File, private 
                 val r = client.list(t.id, ff.range(from, to), t.pageSize, token, family)
                 if (!r.ok) { failed = r; break }
                 val j = r.json()
-                j.optJSONArray("dataPoints")?.let { for (i in 0 until it.length()) all.put(it.get(i)) }
+                j.optJSONArray("dataPoints")?.let(onPage)
                 token = j.optString("nextPageToken").ifBlank { null }
                 pages++
-            } while (token != null && pages < 200)
-            if (failed == null) { learned[t.id] = ff; return all to "filter `$ff` ($pages pages)" }
+            } while (token != null && pages < 500)
+            if (failed == null) { learned[t.id] = ff; return "filter `$ff` ($pages pages)" }
+            if (pages > 0) return "filter `$ff` PARTIAL ($pages pages, then ${errorLine(failed)})"
             errors += "`$ff` → ${errorLine(failed)}"
         }
         // Last resort: one unfiltered page, so we still learn the payload shape.
         val r = client.list(t.id, null, minOf(t.pageSize, 50), dataSourceFamily = family)
         val tried = errors.joinToString(" | ")
         log("  ${t.id}: no filter accepted. Tried: $tried")
-        return if (r.ok) r.json().optJSONArray("dataPoints").orEmpty() to "UNFILTERED 1 page (no filter accepted: $tried)"
-        else JSONArray() to "FAILED [$tried | unfiltered → ${errorLine(r)}]"
+        return if (r.ok) { onPage(r.json().optJSONArray("dataPoints").orEmpty()); "UNFILTERED 1 page (no filter accepted: $tried)" }
+        else "FAILED [$tried | unfiltered → ${errorLine(r)}]"
     }
 
     /** Binary search (by month) for the oldest point, using an upper-bound-only filter. Results are newest-first. */
