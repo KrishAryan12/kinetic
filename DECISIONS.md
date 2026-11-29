@@ -37,4 +37,13 @@
 | 2026-11-30 | Use the device font `google-sans-flex` via DeviceFontFamilyName, not a bundled or downloaded font | No licence or download question, no network; platform sans fallback |
 | 2026-11-30 | Chart gestures: one handler; horizontal = scrub, two fingers = zoom, vertical left to the page | v1 consumed vertical drags and fought the page scroll |
 | 2026-11-30 | Press feedback is graphicsLayer scale only (no offsets or padding animation) | v1's slab offset changed layout during the animation, which read as jank |
+| 2026-11-30 | Write-back is opt-in, off by default; scopes requested only when turned on | Least privilege; logs stay on the phone unless you choose otherwise |
+| 2026-11-30 | Write scopes use their own token request (read + write), separate from the read token | Declining write access must never break reading |
+| 2026-11-30 | Only exercise, nutrition-log and hydration-log are written; effort (RPE), tags and notes on detected sessions stay local | No matching Google Health fields; keeps the upload to what you logged |
+| 2026-11-30 | Creates/patches retry only on 429; a failed create is checked against self-sources before retrying | POST isn't idempotent; avoids duplicate records in Google Health |
+| 2026-11-30 | Meal edits delete and re-create | Docs: nutrition logs from anonymous food are not editable |
+| 2026-11-30 | Rejecting a detected ride only hides it in Kinetic | Editing or deleting records written by other sources isn't documented as allowed |
+| 2026-11-30 | Logged + detected sessions merge at ≥ 50 % overlap, band times win | One session per real activity; the band measured the time and HR, you know the sport |
+| 2026-11-30 | Activity load = Edwards zones on personal HRR | Simple, published, explainable; uses your resting and recorded max HR |
+| 2026-11-30 | Database v2 via Room auto-migration (log, session_note, tag, tag_mark) | Additive change; tested by building a v1 file from the exported schema |
 

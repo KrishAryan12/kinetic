@@ -4,7 +4,7 @@ Personal Android app (Pixel 10 + Fitbit Air) that treats the body like a product
 telemetry, SLOs, incidents, postmortems and traces built on the Google Health API v4. All
 health data stays on the phone.
 
-**Status:** Phase 2 (design system, Today, Timeline, metric detail, sleep) built and installed. Check it with [PHASE2.md](PHASE2.md).
+**Status:** Phase 3 (logging, tags, activity detail, badminton merge, opt-in write-back to Google Health) built and installed. Check it with [PHASE3.md](PHASE3.md).
 Earlier: [PHASE1.md](PHASE1.md) (data layer, Data health).
 Phase 0 probe: `spike/`, [PHASE0.md](PHASE0.md). See [PLAN.md](PLAN.md) for blockers, questions,
 architecture, schema and screen map, and [PROMPT.md](PROMPT.md) for the full brief.
@@ -21,6 +21,7 @@ Docs: [DESIGN.md](DESIGN.md) · [DECISIONS.md](DECISIONS.md) · [ASSUMPTIONS.md]
 | `data-local` | Room + SQLCipher (Keystore-wrapped key), sync store, retention, settings |
 | `designsystem` | Tokens v1 (Trace + Slab), tactile controls, charts |
 | `feature-today` | Today, Timeline, metric detail, sleep, recovery explanation |
+| `feature-log` | Log tab, log editor, activity detail, tags, write-back switch |
 | `feature-system` | Data health screen |
 | `app` | Hilt, WorkManager sync, navigation shell |
 

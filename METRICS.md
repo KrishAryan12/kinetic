@@ -52,6 +52,27 @@ version. When a version changes, history is recomputed. Results are computed on 
   - everything else → ACTIVITY
 - A session counts as "auto-detected" when its source recording method is not MANUAL.
 
+## ActivityMerge v1 (`analytics/Activities.kt`)
+Combines band-detected exercise sessions, logs Kinetic wrote to Google Health, and local-only logs:
+1. A local log whose stored remote name matches a session is that session ("Logged by you").
+2. Otherwise, a local log merges with the session it overlaps most, when **overlap ≥ 50 % of the shorter one** and
+   the session's type is the same category (racket, ride, cardio, strength, walk, mind) or generic (Sport, Workout,
+   Racket sports, Other, …). Each session merges at most once; the best overlaps are paired first.
+   The merged entry takes **times and heart-rate figures from the band** and **type, effort and notes from you**.
+3. Your local notes can relabel a detected session or reject it ("not a ride"). Auto-detected rides stay
+   "needs confirming" until you answer.
+Tested in `ActivitiesTest` (merge, thresholds, incompatible types, self-written records, greedy pairing, ride verdicts).
+
+## Activity load v1 (`ActivityLoad`)
+Edwards' summated heart-rate-zone method (Edwards, *The Heart Rate Monitor Book*, 1993), personalised:
+- Heart-rate reserve (HRR) = (HR − resting) / (max − resting).
+  - Resting is the median of your last 60 days of daily resting HR, and needs at least 7 days.
+  - Max is the highest heart rate in your last 180 days.
+- Minutes at 50–60 / 60–70 / 70–80 / 80–90 / ≥ 90 % HRR are weighted 1 / 2 / 3 / 4 / 5 and summed.
+- Each reading counts until the next one, capped at 2 minutes, so gaps where the band wasn't worn don't inflate it.
+- No result when there are fewer than 2 readings, resting or max HR is unknown, or max is less than resting + 20 bpm.
+- The score describes effort. It isn't a medical measure, and it's only as good as your recorded max.
+
 ## Planned (Phase 4)
-TRIMP strain and 7:28-day load, sleep regularity and social jetlag, night HR dip, HR recovery, sedentary stress
+7:28-day load (from Activity load v1), sleep regularity and social jetlag, night HR dip, HR recovery, sedentary stress
 proxy, multi-vital drift flag, change points, weekday effects, personal records.
