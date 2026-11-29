@@ -45,13 +45,13 @@ import androidx.compose.ui.draw.clip
 import dev.kinetic.feature.system.DataHealthViewModel.Companion.fmtTime
 
 @Composable
-fun DataHealthRoute(vm: DataHealthViewModel = hiltViewModel()) {
+fun DataHealthRoute(onData: () -> Unit = {}, vm: DataHealthViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    DataHealthScreen(ui, onSync = vm::syncNow, onSignIn = { vm.signIn() }, onFake = { vm.setFake(it) })
+    DataHealthScreen(ui, onSync = vm::syncNow, onSignIn = { vm.signIn() }, onFake = { vm.setFake(it) }, onData = onData)
 }
 
 @Composable
-fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit, onFake: (Boolean) -> Unit) {
+fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit, onFake: (Boolean) -> Unit, onData: () -> Unit = {}) {
     val c = Kinetic.colors
     LazyColumn(
         Modifier.fillMaxSize().background(c.base).padding(horizontal = Space.gutter),
@@ -86,6 +86,13 @@ fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit,
                     ui.notWorn24h.isEmpty() -> Line("Gaps ≥ 2 h", "none")
                     else -> ui.notWorn24h.forEach { g -> Line("Gap", "${fmtTime(g.startMs).takeLast(5)} → ${fmtTime(g.endMs).takeLast(5)}  (${g.durationMs / 3_600_000} h ${(g.durationMs / 60_000) % 60} m)") }
                 }
+            }
+        }
+        item {
+            Card("YOUR DATA") {
+                Line("Reports", "weekly, monthly, PDF")
+                Line("Export", "CSV + JSON, encrypted backup")
+                PrimaryButton("Reports, export & backup", onData, Modifier.fillMaxWidth().padding(top = 12.dp))
             }
         }
         item {

@@ -172,4 +172,26 @@ class RepositoryFakeDataTest {
         exps.delete(id)
         assertTrue(exps.experiments.first().isEmpty())
     }
+
+    @Test fun exportBackupAndRestoreRoundTrip() = runTest {
+        val (_, logs) = synced()
+        logs.ensureDefaultTags()
+        val sql = db.openHelper.writableDatabase
+        fun counts() = Backup.tables(sql).associateWith { t -> sql.query("SELECT COUNT(*) FROM `$t`").use { it.moveToFirst(); it.getInt(0) } }
+        val before = counts()
+        assertTrue(before.values.sum() > 100)
+        // Export: CSV per table + JSON.
+        val zip = Backup.exportBytes(sql, 1L)
+        val names = Backup.unzipNames(zip)
+        assertTrue("kinetic.json" in names && "log.csv" in names && "sample.csv" in names && "calendar_rule.csv" in names)
+        // Encrypted backup; wrong passphrase changes nothing.
+        val enc = Backup.backupBytes(sql, "correct horse".toCharArray(), 1L, iterations = 10_000)
+        assertTrue(String(enc).indexOf("kinetic-export") < 0) // not readable
+        assertTrue(runCatching { Backup.decrypt(enc, "wrong pass".toCharArray()) }.exceptionOrNull() is Backup.WrongPassphrase)
+        // Wipe a table, restore, compare.
+        sql.execSQL("DELETE FROM tag"); sql.execSQL("DELETE FROM sample")
+        val report = Backup.restore(sql, Backup.decrypt(enc, "correct horse".toCharArray()))
+        assertEquals(before, counts()); assertTrue(report.rows > 100); assertTrue(report.skippedTables.isEmpty())
+        assertEquals("\"a,\"\"b\"\"c\"", Backup.csvCell(kotlinx.serialization.json.JsonPrimitive("a,\"b\"c"))) // RFC 4180 quoting
+    }
 }

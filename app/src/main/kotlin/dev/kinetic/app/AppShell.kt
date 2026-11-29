@@ -108,7 +108,8 @@ fun AppShell() {
         ) {
             composable(Tab.TODAY.route) { TodayRoute(todayNav) }
             composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
-            composable(Tab.SYSTEM.route) { DataHealthRoute() }
+            composable(Tab.SYSTEM.route) { DataHealthRoute(onData = { nav.navigate("data") }) }
+            composable("data", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
             composable(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
             composable("food", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
             composable("calendar", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.today.CalendarRoute(onBack = { nav.popBackStack() }) }
