@@ -48,15 +48,39 @@ object Types {
 class Probe(private val client: HealthClient, private val outDir: File, private val log: (String) -> Unit) {
     private val zone = ZoneId.systemDefault()
 
-    fun filterFor(t: TypeSpec, kind: Kind, from: Instant, to: Instant): String? {
-        val fromDate = LocalDate.ofInstant(from, zone); val toDate = LocalDate.ofInstant(to, zone).plusDays(1)
-        return when (kind) {
-            Kind.SAMPLE -> "${t.union}.sample_time.physical_time >= \"$from\" AND ${t.union}.sample_time.physical_time < \"$to\""
-            Kind.INTERVAL -> "${t.union}.interval.start_time >= \"$from\" AND ${t.union}.interval.start_time < \"$to\""
-            Kind.DAILY -> "${t.union}.date >= \"$fromDate\" AND ${t.union}.date < \"$toDate\""
-            Kind.SLEEP_END -> "sleep.interval.end_time >= \"$from\" AND sleep.interval.end_time < \"$to\""
-            Kind.ROLLUP -> null
+    /** A filterable time field plus how to format a bound for it. */
+    class FilterField(val field: String, val fmt: (Instant) -> String) {
+        fun range(from: Instant, to: Instant) = "$field >= \"${fmt(from)}\" AND $field < \"${fmt(to)}\""
+        fun before(x: Instant) = "$field < \"${fmt(x)}\""
+        override fun toString() = field
+    }
+
+    private val rfc: (Instant) -> String = { it.toString() }
+    private val civil: (Instant) -> String = { java.time.LocalDateTime.ofInstant(it, zone).truncatedTo(ChronoUnit.SECONDS).toString() }
+    private val date: (Instant) -> String = { LocalDate.ofInstant(it, zone).toString() }
+
+    /** Candidate filter fields, most likely first. Live API (2026-11-29) rejected camelCase prefixes for multi-word types. */
+    fun candidates(t: TypeSpec, kind: Kind): List<FilterField> {
+        val snake = t.id.replace('-', '_')
+        val prefixes = listOf(snake, t.union).distinct()
+        return prefixes.flatMap { p ->
+            when (kind) {
+                Kind.SAMPLE -> listOf(FilterField("$p.sample_time.physical_time", rfc), FilterField("$p.sample_time.civil_time", civil))
+                Kind.INTERVAL -> listOf(FilterField("$p.interval.start_time", rfc), FilterField("$p.interval.civil_start_time", civil))
+                Kind.DAILY -> listOf(FilterField("$p.date", date))
+                Kind.SLEEP_END -> listOf(FilterField("$p.interval.end_time", rfc), FilterField("$p.interval.civil_end_time", civil))
+                Kind.ROLLUP -> emptyList()
+            }
         }
+    }
+
+    /** Winning filter field per type, learned during pullAll. */
+    private val learned = mutableMapOf<String, FilterField>()
+
+    private fun errorLine(r: HttpResult): String {
+        val reason = Regex("\"reason\":\\s*\"([^\"]+)\"").find(r.body)?.groupValues?.get(1)
+        val msg = Regex("\"message\":\\s*\"([^\"]+)\"").find(r.body)?.groupValues?.get(1)
+        return "${r.code} ${reason ?: ""} ${msg ?: r.body.take(200)}".trim()
     }
 
     /** Pull [days] of every type; write raw JSON per type and a report. */
@@ -95,53 +119,68 @@ class Probe(private val client: HealthClient, private val outDir: File, private 
         }
         byCtx.forEach { (k, v) -> report.appendLine("- $k: ${Stats.compute(v, now).describe()}") }
         report.appendLine("\n## History depth")
-        for (id in listOf("daily-resting-heart-rate", "sleep", "exercise")) report.appendLine("- $id: ${historyDepth(Types.ALL.first { it.id == id })}")
+        for (id in listOf("heart-rate", "steps", "daily-resting-heart-rate", "sleep", "exercise")) report.appendLine("- $id: ${historyDepth(Types.ALL.first { it.id == id })}")
         val text = report.toString()
         File(outDir, "report.md").writeText(text)
         log("Report written to ${File(outDir, "report.md")}")
         return text
     }
 
-    private suspend fun pullType(t: TypeSpec, from: Instant, to: Instant): Pair<JSONArray, String> {
+    private suspend fun pullType(t: TypeSpec, from: Instant, to: Instant, family: String? = null): Pair<JSONArray, String> {
         val errors = mutableListOf<String>()
-        for (kind in t.kinds) {
+        val tries = buildList {
+            learned[t.id]?.let { add(Kind.INTERVAL to it) }
+            for (kind in t.kinds) if (kind == Kind.ROLLUP) add(kind to null) else candidates(t, kind).forEach { add(kind to it) }
+        }.distinctBy { it.second?.field ?: "rollup" }
+        for ((kind, ff) in tries) {
             if (kind == Kind.ROLLUP) {
                 val r = client.rollUp(t.id, from.toString(), to.toString(), 3600)
                 if (r.ok) return r.json().optJSONArray("rollupDataPoints").orEmpty() to "rollUp(1h)"
-                errors += "rollUp ${r.code}: ${r.body.take(300)}"; continue
+                errors += "rollUp ${errorLine(r)}"; continue
             }
+            ff!!
             val all = JSONArray()
             var token: String? = null
             var pages = 0
             var failed: HttpResult? = null
             do {
-                val r = client.list(t.id, filterFor(t, kind, from, to), t.pageSize, token)
+                val r = client.list(t.id, ff.range(from, to), t.pageSize, token, family)
                 if (!r.ok) { failed = r; break }
                 val j = r.json()
                 j.optJSONArray("dataPoints")?.let { for (i in 0 until it.length()) all.put(it.get(i)) }
                 token = j.optString("nextPageToken").ifBlank { null }
                 pages++
             } while (token != null && pages < 200)
-            if (failed == null) return all to "list/$kind ($pages pages)"
-            errors += "list/$kind ${failed.code}: ${failed.body.take(300)}"
+            if (failed == null) { learned[t.id] = ff; return all to "filter `$ff` ($pages pages)" }
+            errors += "`$ff` → ${errorLine(failed)}"
         }
-        log("  ${t.id} FAILED: ${errors.joinToString(" | ")}")
-        return JSONArray() to "FAILED [${errors.joinToString(" | ")}]"
+        // Last resort: one unfiltered page, so we still learn the payload shape.
+        val r = client.list(t.id, null, minOf(t.pageSize, 50), dataSourceFamily = family)
+        val tried = errors.joinToString(" | ")
+        log("  ${t.id}: no filter accepted. Tried: $tried")
+        return if (r.ok) r.json().optJSONArray("dataPoints").orEmpty() to "UNFILTERED 1 page (no filter accepted: $tried)"
+        else JSONArray() to "FAILED [$tried | unfiltered → ${errorLine(r)}]"
     }
 
-    /** Steps back a year at a time with pageSize=1 to find roughly how far history goes. */
+    /** Binary search (by month) for the oldest point, using an upper-bound-only filter. Results are newest-first. */
     private suspend fun historyDepth(t: TypeSpec): String {
-        val now = Instant.now()
-        var earliestYearWithData: Int? = null
-        for (back in 0..12) {
-            val to = now.minus(365L * back, ChronoUnit.DAYS)
-            val from = to.minus(365, ChronoUnit.DAYS)
-            val r = client.list(t.id, filterFor(t, t.kinds.first(), from, to), 1)
-            if (!r.ok) return "error ${r.code}"
-            if ((r.json().optJSONArray("dataPoints")?.length() ?: 0) == 0) break
-            earliestYearWithData = back + 1
+        val ff = learned[t.id] ?: return "skipped (no working filter)"
+        suspend fun anyBefore(x: Instant): Boolean? {
+            val r = client.list(t.id, ff.before(x), 1)
+            return if (r.ok) (r.json().optJSONArray("dataPoints")?.length() ?: 0) > 0 else null
         }
-        return earliestYearWithData?.let { "data found up to ~$it year(s) back" } ?: "no data in last year"
+        val now = Instant.now()
+        var lo = 0L; var hi = 12L * 15   // months back: lo has data-before-or-at, hi assumed empty
+        if (anyBefore(now.minus(hi * 30, ChronoUnit.DAYS)) == true) return "older than 15 years"
+        while (hi - lo > 1) {
+            val mid = (lo + hi) / 2
+            when (anyBefore(now.minus(mid * 30, ChronoUnit.DAYS))) {
+                true -> lo = mid
+                false -> hi = mid
+                null -> return "error during search (filter `$ff`)"
+            }
+        }
+        return "oldest data ≈ ${lo} months back (~${"%.1f".format(lo / 12.0)} years)"
     }
 
     /** Exercise sessions of the last [days] days, with source fields, for badminton/motorcycle/auto-detect checks. */
@@ -212,9 +251,9 @@ class Probe(private val client: HealthClient, private val outDir: File, private 
         val now = Instant.now(); val from = now.minus(2, ChronoUnit.DAYS)
         return listOf("exercise", "nutrition-log", "hydration-log").associateWith { id ->
             val t = Types.ALL.first { it.id == id }
-            val r = client.list(id, filterFor(t, Kind.INTERVAL, from, now), t.pageSize, dataSourceFamily = "self-sources")
-            if (!r.ok) { log("self-sources $id → ${r.code}: ${r.body.take(300)}"); emptyList() }
-            else r.json().optJSONArray("dataPoints").orEmpty().let { a -> (0 until a.length()).map { a.getJSONObject(it).optString("name") } }
+            val (a, how) = pullType(t, from, now, family = "self-sources")
+            log("self-sources $id via $how: ${a.length()} records")
+            (0 until a.length()).map { a.getJSONObject(it).optString("name") }.filter { it.isNotBlank() }
         }
     }
 
