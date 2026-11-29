@@ -48,6 +48,11 @@ import dev.kinetic.designsystem.Motion
 import dev.kinetic.designsystem.Radius
 import dev.kinetic.designsystem.Space
 import dev.kinetic.designsystem.pressable
+import androidx.navigation.navArgument
+import dev.kinetic.feature.log.ActivityRoute
+import dev.kinetic.feature.log.EditorRoute
+import dev.kinetic.feature.log.LogNav
+import dev.kinetic.feature.log.LogRoute
 import dev.kinetic.feature.system.DataHealthRoute
 import dev.kinetic.feature.today.Ambient
 import dev.kinetic.feature.today.MetricRoute
@@ -75,6 +80,13 @@ fun AppShell() {
         timeline = { tab(Tab.TIMELINE.route) }, log = { tab(Tab.LOG.route) }, system = { tab(Tab.SYSTEM.route) },
         sync = { SyncScheduler.syncNow(ctx, "manual") },
     )
+    val openActivity: (String) -> Unit = { key -> nav.navigate("activity/" + android.net.Uri.encode(key)) }
+    val logNav = LogNav(
+        newActivity = { t -> nav.navigate("editor?kind=ACTIVITY&type=${t ?: "none"}") },
+        newMeal = { nav.navigate("editor?kind=MEAL") },
+        editLog = { id -> nav.navigate("editor?id=$id&kind=" + "ANY") },
+        openActivity = openActivity,
+    )
     val route = entry?.destination?.route
     val onTab = Tab.entries.any { it.route == route }
 
@@ -90,10 +102,20 @@ fun AppShell() {
             enterTransition = { enter }, exitTransition = { exit }, popEnterTransition = { enter }, popExitTransition = { exit },
         ) {
             composable(Tab.TODAY.route) { TodayRoute(todayNav) }
-            composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }) }
+            composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
             composable(Tab.SYSTEM.route) { DataHealthRoute() }
             composable(Tab.EXPLORE.route) { Soon("Explore", "Relationships between your metrics, tags and activities. Coming in Phase 4.") }
-            composable(Tab.LOG.route) { Soon("Log", "Activities, quick tags and manual entries. Coming in Phase 3.") }
+            composable(Tab.LOG.route) { LogRoute(logNav) }
+            composable(
+                "editor?kind={kind}&id={id}&type={type}",
+                arguments = listOf(
+                    navArgument("kind") { defaultValue = "ACTIVITY" }, navArgument("id") { defaultValue = "new" }, navArgument("type") { defaultValue = "none" },
+                ),
+                enterTransition = { riseIn }, popExitTransition = { sinkOut },
+            ) { EditorRoute(onDone = { nav.popBackStack() }) }
+            composable("activity/{key}", enterTransition = { riseIn }, popExitTransition = { sinkOut }) {
+                ActivityRoute(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate("editor?kind=ACTIVITY&id=$id") })
+            }
             composable("metric/{key}", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { MetricRoute(onBack = { nav.popBackStack() }) }
             composable("sleep", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { SleepRoute(onBack = { nav.popBackStack() }) }
             composable("recovery", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { RecoveryRoute(onBack = { nav.popBackStack() }) }

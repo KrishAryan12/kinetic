@@ -31,7 +31,8 @@ class SyncWorker @AssistedInject constructor(
     private val runner: SyncRunner,
 ) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = try {
-        runner.run(inputData.getString("trigger") ?: "periodic")
+        val trigger = inputData.getString("trigger") ?: "periodic"
+        if (trigger == "write") runner.write() else runner.run(trigger)
         Result.success() // "sign-in needed" is shown on screen; retrying cannot fix it without the user
     } catch (e: Exception) {
         if (runAttemptCount < 3) Result.retry() else Result.failure()
@@ -41,6 +42,7 @@ class SyncWorker @AssistedInject constructor(
 object SyncScheduler {
     const val PERIODIC = "sync-periodic"
     const val NOW = "sync-now"
+    const val WRITE = "sync-write"
 
     fun schedulePeriodic(ctx: Context) {
         val req = PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS)
@@ -58,6 +60,22 @@ object SyncScheduler {
             .build()
         WorkManager.getInstance(ctx).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, req)
     }
+
+    /** Push logs to Google Health soon after they change (no-op unless write-back is on). */
+    fun writeNow(ctx: Context) {
+        val req = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInputData(workDataOf("trigger" to "write"))
+            .build()
+        WorkManager.getInstance(ctx).enqueueUniqueWork(WRITE, ExistingWorkPolicy.APPEND_OR_REPLACE, req)
+    }
+}
+
+@Singleton
+class WorkLogActions @Inject constructor(@ApplicationContext private val ctx: Context, private val auth: dev.kinetic.health.AuthManager) : dev.kinetic.feature.log.LogActions {
+    override fun pushWrites() = SyncScheduler.writeNow(ctx)
+    override fun allowWritePrompt() = auth.allowWritePrompt()
+    override val writeDeclined: Boolean get() = auth.writeDeclined
 }
 
 @Singleton

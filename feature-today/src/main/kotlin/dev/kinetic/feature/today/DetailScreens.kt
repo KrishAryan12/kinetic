@@ -242,7 +242,7 @@ fun RecoveryRoute(onBack: () -> Unit, vm: TodayViewModel = hiltViewModel()) {
 }
 
 @Composable
-fun TimelineRoute(onSleep: () -> Unit, vm: TimelineViewModel = hiltViewModel()) {
+fun TimelineRoute(onSleep: () -> Unit, onActivity: (String) -> Unit = {}, vm: TimelineViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = Kinetic.colors
     val u = ui ?: return LoadingState("Loading your day…")
@@ -261,7 +261,7 @@ fun TimelineRoute(onSleep: () -> Unit, vm: TimelineViewModel = hiltViewModel()) 
             SectionLabel("Moments", trailing = "${u.spans.size}")
             if (u.spans.isEmpty()) Text("Nothing recorded this day.", style = KineticType.label, color = c.textFaint)
             u.spans.forEachIndexed { i, s ->
-                Card(Modifier.fillMaxWidth().padding(bottom = Space.s).reveal(3 + i), onClick = if (s.lane == Lane.SLEEP) onSleep else null, padding = Space.m, shape = Radius.tile) {
+                Card(Modifier.fillMaxWidth().padding(bottom = Space.s).reveal(3 + i), onClick = when (s.lane) { Lane.SLEEP -> onSleep; Lane.ACTIVITY, Lane.RIDE -> ({ onActivity(s.id) }); else -> null }, padding = Space.m, shape = Radius.tile) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(10.dp).clip(Radius.pill).background(c.of(s.lane)))
                         Column(Modifier.weight(1f).padding(start = Space.m)) {

@@ -2,6 +2,10 @@ package dev.kinetic.app
 
 import dev.kinetic.health.AuthManager
 import dev.kinetic.health.FakeHealthSource
+import dev.kinetic.health.FakeWriter
+import dev.kinetic.health.WriteBackEngine
+import dev.kinetic.local.RoomWriteStore
+import kotlinx.coroutines.flow.first
 import dev.kinetic.health.HealthApi
 import dev.kinetic.health.SyncEngine
 import dev.kinetic.local.DatabaseHolder
@@ -29,6 +33,7 @@ class SyncRunner @Inject constructor(
         val source = if (fake) FakeHealthSource(ZoneId.systemDefault()) else HealthApi(http, { auth.token() })
         val engine = SyncEngine(source, store, { ZoneId.systemDefault() }, { System.currentTimeMillis() })
         val rep = engine.run(HealthType.entries.toList(), backfillChunks = backfillChunks, storeRaw = true)
+        val wrote = write()
         val compacted = runCatching { store.applyRetention(System.currentTimeMillis()) }.getOrDefault(0)
         val records = rep.results.sumOf { it.records }
         val summary = buildString {
@@ -36,6 +41,7 @@ class SyncRunner @Inject constructor(
             if (rep.errors.isNotEmpty()) append(" · ${rep.errors.size} type errors")
             if (rep.authRequired) append(" · sign-in needed")
             if (compacted > 0) append(" · $compacted compacted")
+            wrote?.let { w -> if (w.written + w.deleted + w.failed > 0) append(" · wrote ${w.written}, removed ${w.deleted}" + if (w.failed > 0) ", ${w.failed} failed" else "") }
         }
         db.dao().insertRun(
             SyncRunEntity(
@@ -44,5 +50,17 @@ class SyncRunner @Inject constructor(
             )
         )
         return !rep.authRequired
+    }
+
+    /**
+     * Write-back pass (only when the user turned it on). Uses a token with the write scopes, requested separately
+     * so that declining write access never stops reading. Fake mode writes to an in-memory fake.
+     */
+    suspend fun write(): dev.kinetic.health.WriteReport? {
+        if (!settings.writeBack.first()) return null
+        val fake = settings.isFake()
+        val store = RoomWriteStore(holder.get(fake))
+        val api = if (fake) FakeWriter() else HealthApi(http, { auth.writeToken() })
+        return WriteBackEngine(api, store, { System.currentTimeMillis() }).run()
     }
 }
