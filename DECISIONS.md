@@ -13,3 +13,4 @@
 | 2026-11-29 | Phase 0 probe is a standalone Gradle project in `spike/` (no Hilt/Room) | Throwaway measurement tool; real modules start in Phase 1 |
 | 2026-11-29 | Toolchain: AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21, compileSdk 37.2, minSdk 31 | Latest stable; androidx 1.19/Compose BOM 2026.11 require compileSdk 37.1+ |
 | 2026-11-29 | Records written by Kinetic identified via `dataSourceFamily=self-sources` | Documented in list(); basis for loop prevention |
+| 2026-11-29 | Cloud project `kinetic-personal`: audience **External**, status Testing, 1 test user, 7 googlehealth scopes, Android client for `dev.kinetic.probe` (debug SHA-1) | Console offered only Internal/External; no "Personal" option. Internal needs a Workspace org |

@@ -6,7 +6,7 @@ so the go / change / drop table in Phase 0 step 7 is built on facts, not guesses
 Built and tested on 2026-11-29: `testDebugUnitTest` passes (8 tests: stats, gaps, BLE HR parser), and `assembleDebug` succeeds.
 **Not yet tested on a device or against your account.** That is what the steps below do.
 
-## A. Google Cloud setup (≈10 min, in your browser)
+## A. Google Cloud setup: DONE 2026-11-29 (project `kinetic-personal-516217`, External, Testing)
 
 1. Open https://console.cloud.google.com → project picker → **New project** → name `kinetic-personal` → Create. Select it.
 2. Enable the API: https://console.developers.google.com/apis/library/health.googleapis.com → **Enable**.

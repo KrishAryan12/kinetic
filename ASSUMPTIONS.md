@@ -7,3 +7,8 @@
 - Testing-mode refresh tokens expire after 7 days (documented); "Personal" audience availability unknown.
 - AuthorizationClient accepts restricted googlehealth.* scopes and can be called from WorkManager without an Activity.
 - Motorcycling arrives as exerciseType `MOTORCYCLE` (enum confirmed in REST reference); auto-detection source fields TBD.
+
+## Resolved
+- 2026-11-29: No "Personal" audience exists in the console for this account; External + Testing chosen (7-day grant limit expected).
+- 2026-11-29: Console classifies all 7 googlehealth scopes as **restricted** (B3 confirmed).
+- 2026-11-29: Android OAuth client creation for these scopes is allowed and issues no secret. Whether sign-in succeeds is still untested.
