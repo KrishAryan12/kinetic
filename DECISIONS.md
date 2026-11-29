@@ -27,4 +27,10 @@
 | 2026-11-30 | App package `dev.kinetic.app`; needs its own Android OAuth client (same debug SHA-1 as the probe) | Package name is part of the Android client identity |
 | 2026-11-30 | Android OAuth client "Kinetic (debug)" created for `dev.kinetic.app` with the debug SHA-1 | Needed for sign-in in the real app; Google notes up to a few hours to take effect |
 | 2026-11-30 | Phase 2 step 1: three Today directions (A Slab, B Console, C Trace) built as real Compose screens on the Today tab, with SAMPLE data | Brief §6: user picks one before tokens are written |
+| 2026-11-30 | Design direction: C "Trace" layout with A "Slab" tactile buttons (user choice) | "Best of all worlds": calm time-first layout, physical press feel only on controls |
+| 2026-11-30 | Recovery v1 shipped early (Phase 2) as a documented own heuristic, gated on 14-day baselines | Today needs a real hero number; formula, weights and reference in METRICS.md |
+| 2026-11-30 | Baselines use median and MAD (robust), 60-day window excluding today | One illness week must not shift the baseline |
+| 2026-11-30 | Sleep minutes come from Google's `summary.minutesAsleep` (verified live), falling back to the stage sum | Matches what Google Health shows; source shown on screen |
+| 2026-11-30 | Metrics are computed on read from stored raw series, not persisted | Formula version changes recompute history automatically |
+| 2026-11-30 | The encrypted store is opened at app start for the current mode | Fixes Today waiting forever until System had been visited |
 

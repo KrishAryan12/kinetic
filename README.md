@@ -4,11 +4,12 @@ Personal Android app (Pixel 10 + Fitbit Air) that treats the body like a product
 telemetry, SLOs, incidents, postmortems and traces built on the Google Health API v4. All
 health data stays on the phone.
 
-**Status:** Phase 1 (data layer + Data health screen) built and installed. Check it with [PHASE1.md](PHASE1.md).
+**Status:** Phase 2 (design system, Today, Timeline, metric detail, sleep) built and installed. Check it with [PHASE2.md](PHASE2.md).
+Earlier: [PHASE1.md](PHASE1.md) (data layer, Data health).
 Phase 0 probe: `spike/`, [PHASE0.md](PHASE0.md). See [PLAN.md](PLAN.md) for blockers, questions,
 architecture, schema and screen map, and [PROMPT.md](PROMPT.md) for the full brief.
 
-Docs: [DECISIONS.md](DECISIONS.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [METRICS.md](METRICS.md)
+Docs: [DESIGN.md](DESIGN.md) · [DECISIONS.md](DECISIONS.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [METRICS.md](METRICS.md)
 
 ## Modules
 
@@ -18,7 +19,8 @@ Docs: [DECISIONS.md](DECISIONS.md) · [ASSUMPTIONS.md](ASSUMPTIONS.md) · [METRI
 | `analytics` | Pure Kotlin, deterministic: coverage, not-worn gaps, retention compaction |
 | `data-health` | Google Health API client, payload parser, filter learning, sync engine, fake data source, sign-in |
 | `data-local` | Room + SQLCipher (Keystore-wrapped key), sync store, retention, settings |
-| `designsystem` | Provisional tokens (replaced in Phase 2) |
+| `designsystem` | Tokens v1 (Trace + Slab), tactile controls, charts |
+| `feature-today` | Today, Timeline, metric detail, sleep, recovery explanation |
 | `feature-system` | Data health screen |
 | `app` | Hilt, WorkManager sync, navigation shell |
 
