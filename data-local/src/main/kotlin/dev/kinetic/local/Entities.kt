@@ -107,3 +107,53 @@ data class TypeStat(val type: String, val count: Int, val oldestMs: Long?, val n
 data class TypeDay(val type: String, val day: Long)
 
 data class DaySum(val day: Long, val total: Double)
+
+/**
+ * Something the user logged in Kinetic (activity, meal, water). Lives only on the phone unless write-back is on;
+ * then [remoteName] is the Google Health record it was written as. Deletion of a written log is a tombstone until
+ * Google Health has removed it too.
+ */
+@Entity(tableName = "log", indices = [Index(value = ["startMs"]), Index(value = ["localEpochDay"])])
+data class LogEntity(
+    @PrimaryKey val id: String,
+    /** dev.kinetic.health.LogKind name: ACTIVITY, MEAL, WATER. */
+    val kind: String,
+    /** Exercise type for activities (Google Health ExerciseType name). */
+    val type: String?,
+    val title: String?,
+    val startMs: Long,
+    val endMs: Long,
+    val offsetSec: Int,
+    val localEpochDay: Long,
+    /** Perceived effort 1–10 (local only; Google Health has no field for it). */
+    val rpe: Int? = null,
+    val notes: String? = null,
+    val kcal: Double? = null,
+    val ml: Double? = null,
+    val mealType: String? = null,
+    val createdMs: Long,
+    val updatedMs: Long,
+    val deleted: Boolean = false,
+    val remoteName: String? = null,
+    val writtenMs: Long? = null,
+    val writeError: String? = null,
+    val writeAttempts: Int = 0,
+)
+
+/** The user's local note on a band-detected session: confirm / reject, relabel, effort, notes. Never uploaded. */
+@Entity(tableName = "session_note")
+data class SessionNoteEntity(
+    @PrimaryKey val remoteName: String,
+    val verdict: String? = null,
+    val typeOverride: String? = null,
+    val rpe: Int? = null,
+    val notes: String? = null,
+    val updatedMs: Long,
+)
+
+/** A daily tag such as "Late caffeine". Local only; used by Explore to compare days with and without it. */
+@Entity(tableName = "tag")
+data class TagEntity(@PrimaryKey val name: String, val createdMs: Long, val sort: Int = 0, val archived: Boolean = false)
+
+@Entity(tableName = "tag_mark", primaryKeys = ["tag", "localEpochDay"], indices = [Index(value = ["localEpochDay"])])
+data class TagMarkEntity(val tag: String, val localEpochDay: Long, val atMs: Long)

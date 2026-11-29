@@ -15,12 +15,17 @@ private val Context.dataStore by preferencesDataStore("settings")
 class Settings(private val context: Context) {
     private val fakeKey = booleanPreferencesKey("fake_mode")
     private val consentKey = longPreferencesKey("last_consent_ms")
+    private val writeKey = booleanPreferencesKey("write_back")
 
     /** Fake-data mode: sync reads the built-in generator instead of Google Health. Separate database file. */
     val fakeMode: Flow<Boolean> = context.dataStore.data.map { it[fakeKey] ?: false }
 
     /** When the user last completed the Google consent screen (Testing-mode grants expire ~7 days later). */
     val lastConsentMs: Flow<Long?> = context.dataStore.data.map { it[consentKey] }
+
+    /** Write-back: logs are also saved to Google Health. Off by default; opt-in on the Log tab. */
+    val writeBack: Flow<Boolean> = context.dataStore.data.map { it[writeKey] ?: false }
+    suspend fun setWriteBack(on: Boolean) { context.dataStore.edit { it[writeKey] = on } }
 
     suspend fun isFake() = fakeMode.first()
     suspend fun setFake(on: Boolean) { context.dataStore.edit { it[fakeKey] = on } }

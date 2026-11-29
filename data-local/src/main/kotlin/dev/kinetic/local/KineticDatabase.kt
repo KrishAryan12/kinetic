@@ -3,6 +3,7 @@ package dev.kinetic.local
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -19,9 +20,11 @@ import javax.crypto.spec.GCMParameterSpec
     entities = [
         SampleEntity::class, MinuteAggEntity::class, SessionEntity::class, DailyEntity::class,
         SyncStateEntity::class, RawPayloadEntity::class, SyncRunEntity::class,
+        LogEntity::class, SessionNoteEntity::class, TagEntity::class, TagMarkEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class KineticDatabase : RoomDatabase() {
     abstract fun dao(): KineticDao

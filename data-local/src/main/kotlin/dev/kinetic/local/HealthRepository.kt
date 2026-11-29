@@ -1,7 +1,15 @@
 package dev.kinetic.local
 
 import dev.kinetic.analytics.DayValue
+import dev.kinetic.analytics.Activity
+import dev.kinetic.analytics.ActivityMerge
+import dev.kinetic.analytics.Category
+import dev.kinetic.analytics.LocalActivity
+import dev.kinetic.analytics.Origin
 import dev.kinetic.analytics.RawSession
+import dev.kinetic.analytics.RemoteActivity
+import dev.kinetic.analytics.SessionNote
+import dev.kinetic.analytics.Verdict
 import dev.kinetic.analytics.SleepNight
 import dev.kinetic.analytics.Stage
 import dev.kinetic.analytics.StageSpan
@@ -13,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -60,9 +69,56 @@ class HealthRepository(private val holder: DatabaseHolder) {
         (from..end.toEpochDay()).map { DayValue(it, byDay[it]) }
     }
 
+    /**
+     * Band-detected sessions, Kinetic's written-back logs and local-only logs merged into one activity list
+     * (ActivityMerge v1). Rejected detections are included with rejected = true so the UI can offer undo.
+     */
+    fun activities(fromMs: Long, toMs: Long): Flow<List<Activity>> = dao.flatMapLatest { d ->
+        combine(
+            d.observeSessionsOfType(HealthType.EXERCISE.id, fromMs, toMs),
+            d.observeLogs(fromMs, toMs),
+            d.observeNotes(),
+        ) { rows, logs, notes ->
+            ActivityMerge.merge(
+                rows.map(::remoteActivity),
+                logs.filter { it.kind == "ACTIVITY" }.map { LocalActivity(it.id, it.type ?: "OTHER", it.startMs, it.endMs, it.remoteName, it.rpe, it.notes) },
+                notes.map { SessionNote(it.remoteName, it.verdict?.let { v -> runCatching { Verdict.valueOf(v) }.getOrNull() }, it.typeOverride, it.rpe, it.notes) },
+            )
+        }
+    }
+
+    /** One activity by key ("r:<remote>" or "l:<local id>"). A local log that later merged is still found by its id. */
+    fun activity(key: String): Flow<Activity?> = dao.flatMapLatest { d ->
+        val id = key.drop(2)
+        val window: Flow<Pair<Long, Long>?> =
+            if (key.startsWith("r:")) d.observeSession(id).map { it?.let { s -> s.startMs to s.endMs } }
+            else d.observeLog(id).map { it?.let { l -> l.startMs to l.endMs } }
+        window.flatMapLatest { w ->
+            if (w == null) flowOf(null)
+            else activities(w.first - 3 * 3_600_000L, w.second + 3 * 3_600_000L).map { list ->
+                list.firstOrNull { it.key == key } ?: list.firstOrNull { key.startsWith("l:") && it.localId == id }
+            }
+        }
+    }
+
+    /** Sessions for the day trace: sleep and meals as stored, activities merged, rejected detections dropped. */
     fun sessions(fromMs: Long, toMs: Long): Flow<List<RawSession>> = dao.flatMapLatest { d ->
-        d.observeSessionsOverlapping(fromMs, toMs).map { rows ->
-            rows.map { RawSession(it.remoteName, it.type, it.subtype, it.title, it.startMs, it.endMs, Source.parse(it.source).isManual) }
+        combine(d.observeSessionsOverlapping(fromMs, toMs), d.observeLogs(fromMs, toMs), activities(fromMs, toMs)) { rows, logs, acts ->
+            val written = logs.mapNotNull { it.remoteName }.toSet()
+            val other = rows.filter { it.type != HealthType.EXERCISE.id && it.remoteName !in written }
+                .map { RawSession(it.remoteName, it.type, it.subtype, it.title, it.startMs, it.endMs, Source.parse(it.source).isManual) }
+            val meals = logs.filter { it.kind == "MEAL" }.map { RawSession("l:${it.id}", "nutrition-log", null, it.title ?: "Meal", it.startMs, maxOf(it.endMs, it.startMs + 15 * 60_000L), true) }
+            val ex = acts.filterNot { it.rejected }.map { a ->
+                RawSession(a.key, "exercise", a.type, a.label, a.startMs, a.endMs, manual = a.origin != Origin.AUTO || (a.category == Category.RIDE && !a.needsConfirm))
+            }
+            other + meals + ex
+        }
+    }
+
+    /** Resting heart rate median over the last 60 days and highest heart rate in the last 180 days (load inputs). */
+    fun loadBaselines(): Flow<Pair<Double?, Double?>> = dao.flatMapLatest { d ->
+        combine(daily(HealthType.DAILY_RESTING_HR, 60), d.observeMax(HealthType.HEART_RATE.id, System.currentTimeMillis() - 180 * 86_400_000L)) { rhr, max ->
+            rhr.mapNotNull { it.value }.takeIf { it.size >= 7 }?.let(dev.kinetic.analytics.Baseline::median) to max
         }
     }
 
@@ -108,5 +164,12 @@ class HealthRepository(private val holder: DatabaseHolder) {
         }.getOrNull()
 
         private fun JsonObject.str(k: String) = this[k]?.jsonPrimitive?.content
+
+        /** Exercise row → merge input. Average HR and calories come from the stored metricsSummary when present. */
+        fun remoteActivity(e: SessionEntity): RemoteActivity {
+            val ms = runCatching { json.parseToJsonElement(e.payloadJson).jsonObject["metricsSummary"] as? JsonObject }.getOrNull()
+            fun num(k: String) = ms?.get(k)?.jsonPrimitive?.content?.toDoubleOrNull()
+            return RemoteActivity(e.remoteName, e.subtype, e.title, e.startMs, e.endMs, Source.parse(e.source).isManual, num("averageHeartRateBeatsPerMinute"), num("caloriesKcal"))
+        }
     }
 }

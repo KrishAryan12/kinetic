@@ -35,6 +35,19 @@ interface HealthSource {
 }
 
 /**
+ * Write side of Google Health (create / patch / batchDelete, and listing only Kinetic's own records).
+ * Methods per developers.google.com/health/reference/rest/v4/users.dataTypes.dataPoints (read 2026-11-30):
+ * create, patch and batchDelete each return a long-running Operation.
+ */
+interface HealthWriter {
+    suspend fun create(typeId: String, body: JsonObject): ApiResult
+    suspend fun patch(name: String, body: JsonObject): ApiResult
+    suspend fun batchDelete(typeId: String, names: List<String>): ApiResult
+    /** list() restricted to dataSourceFamily self-sources: only what this OAuth client wrote. */
+    suspend fun listSelf(typeId: String, filter: String?, pageToken: String?): ApiResult
+}
+
+/**
  * Google Health API v4 client (developers.google.com/health/reference/rest/v4, read 2026-11-29).
  * Calls go directly from the phone to health.googleapis.com; no other host is contacted.
  * 429/500/502/503/504 and network errors are retried with exponential backoff (1, 2, 4, 8 s).
@@ -44,7 +57,7 @@ class HealthApi(
     private val token: suspend () -> String,
     private val baseUrl: String = "https://health.googleapis.com/v4",
     private val sleep: suspend (Long) -> Unit = { delay(it) },
-) : HealthSource {
+) : HealthSource, HealthWriter {
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json; charset=utf-8".toMediaType()
 
@@ -75,11 +88,34 @@ class HealthApi(
         }
     }
 
-    private suspend fun send(build: () -> Request.Builder): ApiResult {
+    override suspend fun create(typeId: String, body: JsonObject): ApiResult =
+        send(retry = WRITE_RETRY) { Request.Builder().url("$baseUrl/users/me/dataTypes/$typeId/dataPoints").post(body.toString().toRequestBody(jsonType)) }
+
+    override suspend fun patch(name: String, body: JsonObject): ApiResult =
+        send(retry = WRITE_RETRY) { Request.Builder().url("$baseUrl/$name").patch(body.toString().toRequestBody(jsonType)) }
+
+    override suspend fun batchDelete(typeId: String, names: List<String>): ApiResult {
+        val body = buildJsonObject { put("names", kotlinx.serialization.json.JsonArray(names.map { kotlinx.serialization.json.JsonPrimitive(it) })) }
+        // Deleting is idempotent, so the normal retry policy is safe.
+        return send { Request.Builder().url("$baseUrl/users/me/dataTypes/$typeId/dataPoints:batchDelete").post(body.toString().toRequestBody(jsonType)) }
+    }
+
+    override suspend fun listSelf(typeId: String, filter: String?, pageToken: String?): ApiResult {
+        val url = "$baseUrl/users/me/dataTypes/$typeId/dataPoints".toHttpUrl().newBuilder()
+            .addQueryParameter("pageSize", "25")
+            .addQueryParameter("dataSourceFamily", "users/me/dataSourceFamilies/self-sources")
+            .apply { filter?.let { addQueryParameter("filter", it) } }
+            .apply { pageToken?.let { addQueryParameter("pageToken", it) } }
+            .build()
+        return send { Request.Builder().url(url).get() }
+    }
+
+    /** [retry]: which failures are retried. Creates/patches are not idempotent, so they retry only on 429. */
+    private suspend fun send(retry: Set<Int> = RETRY_CODES + (-1), build: () -> Request.Builder): ApiResult {
         var attempt = 0
         while (true) {
             val r = once(build)
-            val retryable = r is ApiResult.Err && (r.code in RETRY_CODES || r.code == -1)
+            val retryable = r is ApiResult.Err && r.code in retry
             if (!retryable || attempt >= 4) return r
             sleep(1000L shl attempt)
             attempt++
@@ -103,6 +139,7 @@ class HealthApi(
 
     companion object {
         val RETRY_CODES = setOf(429, 500, 502, 503, 504)
+        val WRITE_RETRY = setOf(429)
         private val REASON = Regex("\"reason\"\\s*:\\s*\"([^\"]+)\"")
         private val MESSAGE = Regex("\"message\"\\s*:\\s*\"([^\"]+)\"")
 

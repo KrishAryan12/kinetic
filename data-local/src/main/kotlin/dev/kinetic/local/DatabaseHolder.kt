@@ -22,6 +22,12 @@ class DatabaseHolder(private val context: Context) {
         return KineticDatabase.open(context, fake).also { this.fake = fake; _db.value = it }
     }
 
+    companion object {
+        /** A holder that already has [db] open (tests). */
+        fun forTest(db: KineticDatabase, context: Context): DatabaseHolder =
+            DatabaseHolder(context).also { it._db.value = db; it.fake = false }
+    }
+
     /** Bytes used by the active database files (db + WAL + SHM). */
     fun sizeBytes(fake: Boolean): Long {
         val base = context.getDatabasePath(if (fake) KineticDatabase.FAKE_NAME else KineticDatabase.NAME)

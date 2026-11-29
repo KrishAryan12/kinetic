@@ -96,4 +96,37 @@ interface KineticDao {
 
     @Query("SELECT MAX(finishedMs) FROM sync_run")
     fun observeLastSync(): Flow<Long?>
+
+    // ---- Phase 3: logs, session notes, tags ----
+    @Query("SELECT * FROM session WHERE remoteName = :name") fun observeSession(name: String): Flow<SessionEntity?>
+    @Upsert suspend fun upsertLog(e: LogEntity)
+    @Query("SELECT * FROM log WHERE id = :id") suspend fun log(id: String): LogEntity?
+    @Query("DELETE FROM log WHERE id = :id") suspend fun deleteLog(id: String)
+    @Query("SELECT * FROM log WHERE id = :id AND deleted = 0") fun observeLog(id: String): Flow<LogEntity?>
+    @Query("SELECT * FROM log WHERE deleted = 0 AND endMs > :fromMs AND startMs < :toMs ORDER BY startMs DESC")
+    fun observeLogs(fromMs: Long, toMs: Long): Flow<List<LogEntity>>
+    @Query("SELECT * FROM log WHERE deleted = 1 OR writtenMs IS NULL OR updatedMs > writtenMs ORDER BY createdMs")
+    suspend fun pendingLogs(): List<LogEntity>
+    @Query("SELECT COUNT(*) FROM log WHERE deleted = 1 OR writtenMs IS NULL OR updatedMs > writtenMs")
+    fun observePendingCount(): Flow<Int>
+    @Query("UPDATE log SET remoteName = :remoteName, writtenMs = :atMs, writeError = NULL, writeAttempts = 0 WHERE id = :id")
+    suspend fun markLogWritten(id: String, remoteName: String?, atMs: Long)
+    @Query("UPDATE log SET writeError = :message, writeAttempts = writeAttempts + 1 WHERE id = :id")
+    suspend fun markLogFailed(id: String, message: String)
+    @Query("SELECT remoteName FROM log WHERE remoteName IS NOT NULL") fun observeWrittenNames(): Flow<List<String>>
+
+    @Upsert suspend fun upsertNote(e: SessionNoteEntity)
+    @Query("SELECT * FROM session_note WHERE remoteName = :name") suspend fun note(name: String): SessionNoteEntity?
+    @Query("SELECT * FROM session_note") fun observeNotes(): Flow<List<SessionNoteEntity>>
+
+    @Upsert suspend fun upsertTag(e: TagEntity)
+    @Query("SELECT COUNT(*) FROM tag") suspend fun tagCount(): Int
+    @Query("SELECT * FROM tag WHERE archived = 0 ORDER BY sort, name") fun observeTags(): Flow<List<TagEntity>>
+    @Upsert suspend fun upsertMark(e: TagMarkEntity)
+    @Query("DELETE FROM tag_mark WHERE tag = :tag AND localEpochDay = :day") suspend fun deleteMark(tag: String, day: Long)
+    @Query("SELECT * FROM tag_mark WHERE localEpochDay BETWEEN :fromDay AND :toDay") fun observeMarks(fromDay: Long, toDay: Long): Flow<List<TagMarkEntity>>
+
+    /** Highest heart rate in the data since [fromMs] (full-detail samples and per-minute maxima). */
+    @Query("SELECT MAX(v) FROM (SELECT MAX(value) AS v FROM sample WHERE type = :type AND startMs >= :fromMs UNION ALL SELECT MAX(max) AS v FROM minute_agg WHERE type = :type AND minuteStartMs >= :fromMs)")
+    fun observeMax(type: String, fromMs: Long): Flow<Double?>
 }

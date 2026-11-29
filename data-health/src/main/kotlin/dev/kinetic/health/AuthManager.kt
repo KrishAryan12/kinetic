@@ -37,6 +37,39 @@ class AuthManager(private val context: Context, private val clock: () -> Long = 
     private var cachedAt = 0L
 
     val readScopes = listOf(ScopeGroup.ACTIVITY, ScopeGroup.METRICS, ScopeGroup.SLEEP, ScopeGroup.IRN, ScopeGroup.NUTRITION).map { it.readScope }
+    /** Only what write-back needs: exercise (activity) and meal/water logs (nutrition). Requested only once write-back is on. */
+    val writeScopes = listOf(ScopeGroup.ACTIVITY, ScopeGroup.NUTRITION).map { it.writeScope }
+
+    private var askingForWrite = false
+    /** The user declined write access on the consent screen; don't ask again until they retry. */
+    @Volatile var writeDeclined = false
+        private set
+    private var writeCached: String? = null
+    private var writeCachedAt = 0L
+
+    /**
+     * Token carrying the write scopes, for write-back only. Separate from [token] so declining write access never
+     * affects reading. Throws [AuthRequiredException] when consent is needed or was declined.
+     */
+    suspend fun writeToken(): String = mutex.withLock {
+        writeCached?.takeIf { clock() - writeCachedAt < TOKEN_TTL_MS }?.let { return it }
+        if (writeDeclined) throw AuthRequiredException("write access declined")
+        val r = try {
+            Identity.getAuthorizationClient(context).authorize(request(readScopes + writeScopes)).await()
+        } catch (e: Exception) {
+            throw AuthRequiredException("authorize (write) failed: ${e.message}")
+        }
+        if (r.hasResolution()) { askingForWrite = true; _state.value = AuthState.NeedsConsent(r.pendingIntent!!); throw AuthRequiredException("write consent required") }
+        if (!r.grantedScopes.containsAll(writeScopes)) throw AuthRequiredException("write scopes not granted")
+        val t = r.accessToken ?: throw AuthRequiredException("no access token")
+        writeCached = t; writeCachedAt = clock()
+        return t
+    }
+
+    /** Called when the user turns write-back on or taps retry. */
+    fun allowWritePrompt() { writeDeclined = false }
+
+    fun hasWriteGrant(): Boolean = (state.value as? AuthState.SignedIn)?.grantedScopes?.containsAll(writeScopes) == true
 
     /** Token for API calls. Throws [AuthRequiredException] if the user must consent (state becomes NeedsConsent). */
     suspend fun token(): String = mutex.withLock {
@@ -52,15 +85,19 @@ class AuthManager(private val context: Context, private val clock: () -> Long = 
 
     /** Call from the Activity with the consent result. */
     fun onConsentResult(data: Intent?) {
+        val forWrite = askingForWrite; askingForWrite = false
         try {
-            accept(Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data))
+            val r = Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data)
+            if (forWrite && !r.grantedScopes.containsAll(writeScopes)) writeDeclined = true
+            accept(r)
         } catch (e: Exception) {
+            if (forWrite) { writeDeclined = true; cached = null; _state.value = AuthState.Unknown; return }
             _state.value = AuthState.Error(e.message ?: e.javaClass.simpleName)
         }
     }
 
     /** Forget the in-memory token, e.g. after a 401. */
-    fun invalidate() { cached = null }
+    fun invalidate() { cached = null; writeCached = null }
 
     private fun accept(r: AuthorizationResult): String? {
         if (r.hasResolution()) { _state.value = AuthState.NeedsConsent(r.pendingIntent!!); cached = null; return null }
