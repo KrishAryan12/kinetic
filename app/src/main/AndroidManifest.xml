@@ -34,5 +34,15 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- Lets the camera app write one meal photo into Kinetic's private storage. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/meal_photos" />
+        </provider>
     </application>
 </manifest>

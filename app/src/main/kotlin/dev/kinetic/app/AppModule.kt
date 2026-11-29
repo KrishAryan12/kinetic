@@ -23,6 +23,10 @@ object AppModule {
     @Provides @Singleton fun holder(@ApplicationContext c: Context) = DatabaseHolder(c)
     @Provides @Singleton fun repo(h: DatabaseHolder) = dev.kinetic.local.HealthRepository(h)
     @Provides @Singleton fun logs(h: DatabaseHolder) = dev.kinetic.local.LogRepository(h)
+    @Provides @Singleton fun food(@ApplicationContext c: Context, h: DatabaseHolder, logs: dev.kinetic.local.LogRepository) =
+        dev.kinetic.local.FoodRepository(h, logs, java.io.File(c.filesDir, "meals"))
+    @Provides @Singleton fun recognizer(): dev.kinetic.food.FoodRecognizer = dev.kinetic.food.NanoFoodRecognizer()
+    @Provides @Singleton fun openFoodFacts(http: OkHttpClient) = dev.kinetic.food.OpenFoodFacts(http, version = BuildConfig.VERSION_NAME)
     @Provides @Singleton fun calendar(@ApplicationContext c: Context, h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, s: Settings) =
         dev.kinetic.local.CalendarRepository(h, r, s, dev.kinetic.calendar.ProviderCalendarSource(c), dev.kinetic.calendar.FakeCalendarSource())
     @Provides @Singleton fun explore(h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, s: Settings, cal: dev.kinetic.local.CalendarRepository) =

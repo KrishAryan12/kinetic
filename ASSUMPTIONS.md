@@ -11,6 +11,8 @@
 - (Phase 4) The duplicate ride was a second recording of the same session. Not confirmed on your real data, and the fix is defensive.
 - (Phase 5) Calendar changes are picked up by observing CalendarContract.CONTENT_URI. That's standard ContentResolver behaviour, but the calendar guide doesn't spell it out.
 - (Phase 5) Prep time before the first event is a fixed 60 min (90 for travel); it isn't learned yet.
+- (Phase 6) Gemini Nano on your Pixel 10 accepts image input through the Prompt API (docs list the Pixel 10 as Nano 4). Not yet run on the phone; the PROMPT's 20-photo accuracy test is still to do.
+- (Phase 6) Starter-table values are typical home-style estimates; your recipes will differ, which is why every item is editable and saved as yours.
 
 ## Resolved
 - 2026-11-29: No "Personal" audience exists in the console for this account; External + Testing chosen (7-day grant limit expected).

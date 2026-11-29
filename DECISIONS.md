@@ -62,3 +62,11 @@
 | 2026-11-30 | Event heart rate is compared with that day's resting HR, sport and workouts excluded | A pattern view with sample sizes, explicitly not a stress score |
 | 2026-11-30 | Fake mode has a sample calendar that matches the fake band data | Makes the brief and the impact view demonstrable without real calendar access |
 | 2026-11-30 | Database v3 adds calendar_rule (auto-migration, tested from v1) | Additive |
+| 2026-11-30 | IFCT 2017 and INDB are not bundled | IFCT is "all rights reserved" by ICMR-NIN; INDB has no licence file and its README says its IFCT inputs must be requested from NIN |
+| 2026-11-30 | Starter table of approximate values, plus your saved dishes, plus Open Food Facts barcodes | Licence-clean; honest labelling ("approximate", ranges); improves with every correction |
+| 2026-11-30 | Gemini Nano via ML Kit GenAI Prompt API 1.0.0-beta4, free-text JSON reply parsed leniently | Structured output is alpha; a parser that never throws is safer; on device only |
+| 2026-11-30 | No cloud vision model at all | PROMPT allows one only off by default with your key; not needed while Nano works on the Pixel 10 |
+| 2026-11-30 | Barcode lookup off by default; sends only the digits, generic User-Agent | OFF asks for an app User-Agent; no personal details sent |
+| 2026-11-30 | Barcode scanning via Google code scanner (Play services UI) | No camera permission needed in Kinetic |
+| 2026-11-30 | Meal photos copied into app-private storage; deletable per meal or all at once | "Photos stay in app storage, deletable" |
+| 2026-11-30 | Database v4: meal_item, saved_dish, meal_photo (auto-migration, tested from v1) | Additive |

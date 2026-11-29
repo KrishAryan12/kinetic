@@ -125,4 +125,32 @@ class RepositoryFakeDataTest {
         println("calendar impact: events=${imp.events} cats=${imp.byCategory} sleep=${imp.sleep}")
         assertTrue(imp.events > 20)
     }
+
+    @Test fun foodMealsSavedDishesRepeatAndPhotos() = runTest {
+        val (_, logs) = synced()
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val h = DatabaseHolder.forTest(db, ctx)
+        val dir = java.io.File(ctx.filesDir, "meals-test").apply { deleteRecursively() }
+        val food = FoodRepository(h, logs, dir)
+        val db0 = food.dishes.first()
+        val roti = db0.first { it.id == "s:roti" }; val dal = db0.first { it.id == "s:dal" }
+        val photo = food.newPhotoFile().apply { writeText("jpeg") }
+        val at = System.currentTimeMillis() - 86_400_000L
+        val id = food.saveMeal(null, null, at, listOf(dev.kinetic.analytics.MealItem(roti, 80.0, 0.9, "roti"), dev.kinetic.analytics.MealItem(dal, 150.0, 0.8, "dal tadka")), photo)
+        val log = logs.log(id).first()!!
+        assertEquals(297 * 0.8 + 105 * 1.5, log.kcal!!, 1e-6)
+        assertEquals("Roti, Dal", log.title)
+        assertEquals(2, food.items(id).first().size)
+        assertNotNull(food.photo(id).first())
+        // Saved dish wins in search afterwards.
+        val mine = food.saveDish(dal, name = "Mom's dal", aliases = listOf("dal tadka"))
+        assertEquals(mine, dev.kinetic.analytics.Food.search("dal tadka", food.dishes.first()).first().first.id)
+        // Repeat makes an independent copy.
+        val meal = food.meals(at - 1000, at + 3_600_000).first().single()
+        val copy = food.repeat(meal, System.currentTimeMillis(), food.dishes.first())!!
+        assertTrue(copy != id); assertEquals(log.kcal!!, logs.log(copy).first()!!.kcal!!, 1e-6)
+        // Deleting photos keeps the meal.
+        assertEquals(1, food.deleteAllPhotos())
+        assertTrue(!photo.exists()); assertNotNull(logs.log(id).first())
+    }
 }

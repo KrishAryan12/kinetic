@@ -20,6 +20,7 @@ class Settings(private val context: Context) {
     private val mutedKey = stringSetPreferencesKey("muted_insights")
     private val dismissedKey = stringSetPreferencesKey("dismissed_insights")
     private val calOnKey = booleanPreferencesKey("calendar_on")
+    private val barcodeKey = booleanPreferencesKey("barcode_lookup")
     private val calIdsKey = stringSetPreferencesKey("calendar_ids")
 
     /** Fake-data mode: sync reads the built-in generator instead of Google Health. Separate database file. */
@@ -43,6 +44,10 @@ class Settings(private val context: Context) {
     val calendarIds: Flow<Set<Long>?> = context.dataStore.data.map { p -> p[calIdsKey]?.mapNotNull { it.toLongOrNull() }?.toSet() }
     suspend fun setCalendarOn(on: Boolean) { context.dataStore.edit { it[calOnKey] = on } }
     suspend fun setCalendarIds(ids: Set<Long>) { context.dataStore.edit { it[calIdsKey] = ids.map { i -> i.toString() }.toSet() } }
+
+    /** Open Food Facts barcode lookup: off by default; sends only the barcode digits. */
+    val barcodeLookup: Flow<Boolean> = context.dataStore.data.map { it[barcodeKey] ?: false }
+    suspend fun setBarcodeLookup(on: Boolean) { context.dataStore.edit { it[barcodeKey] = on } }
 
     suspend fun isFake() = fakeMode.first()
     suspend fun setFake(on: Boolean) { context.dataStore.edit { it[fakeKey] = on } }

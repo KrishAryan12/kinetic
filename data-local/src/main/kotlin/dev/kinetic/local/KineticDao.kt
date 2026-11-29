@@ -119,6 +119,19 @@ interface KineticDao {
     @Query("SELECT * FROM session_note WHERE remoteName = :name") suspend fun note(name: String): SessionNoteEntity?
     @Query("SELECT * FROM session_note") fun observeNotes(): Flow<List<SessionNoteEntity>>
 
+    @Insert suspend fun insertMealItems(items: List<MealItemEntity>)
+    @Query("DELETE FROM meal_item WHERE logId = :logId") suspend fun deleteMealItems(logId: String)
+    @Query("SELECT * FROM meal_item WHERE logId = :logId ORDER BY id") fun observeMealItems(logId: String): Flow<List<MealItemEntity>>
+    @Query("SELECT * FROM meal_item WHERE logId IN (:ids) ORDER BY id") suspend fun mealItems(ids: List<String>): List<MealItemEntity>
+    @Upsert suspend fun upsertSavedDish(e: SavedDishEntity)
+    @Query("DELETE FROM saved_dish WHERE id = :id") suspend fun deleteSavedDish(id: String)
+    @Query("SELECT * FROM saved_dish ORDER BY uses DESC, name") fun observeSavedDishes(): Flow<List<SavedDishEntity>>
+    @Query("UPDATE saved_dish SET uses = uses + 1, lastUsedMs = :now WHERE id = :id") suspend fun useSavedDish(id: String, now: Long)
+    @Upsert suspend fun upsertMealPhoto(e: MealPhotoEntity)
+    @Query("SELECT * FROM meal_photo WHERE logId = :logId") fun observeMealPhoto(logId: String): Flow<MealPhotoEntity?>
+    @Query("SELECT * FROM meal_photo") suspend fun mealPhotos(): List<MealPhotoEntity>
+    @Query("DELETE FROM meal_photo WHERE logId = :logId") suspend fun deleteMealPhoto(logId: String)
+
     @Upsert suspend fun upsertCalendarRule(e: CalendarRuleEntity)
     @Query("DELETE FROM calendar_rule WHERE titleKey = :key") suspend fun deleteCalendarRule(key: String)
     @Query("SELECT * FROM calendar_rule") fun observeCalendarRules(): Flow<List<CalendarRuleEntity>>

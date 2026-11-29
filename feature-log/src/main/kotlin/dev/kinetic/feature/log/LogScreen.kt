@@ -84,7 +84,7 @@ private fun LogScreen(u: LogUi, nav: LogNav, vm: LogViewModel) {
             }
             Spacer(Modifier.height(Space.s))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(2)) {
-                QuickTile("Meal", "Name, optional kcal", c.food, Modifier.weight(1f)) { nav.newMeal() }
+                QuickTile("Meal", "Photo, barcode or type", c.food, Modifier.weight(1f)) { nav.newMeal() }
                 WaterTile(Modifier.weight(1f), vm::water)
             }
 

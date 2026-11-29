@@ -190,3 +190,23 @@ plus your corrections cover it until then. Tested in `CalendarTest`.
 - **Sleep the night after:** the mean asleep minutes after days with vs without a category, with a Welch t-test.
   Coloured only when p < 0.05.
 
+## Food v1 (`analytics/Food.kt`, `StarterFoods.kt`)
+- **The photo model (Gemini Nano, on device) only names dishes and portions.** The prompt forbids calories, and
+  any calories in its reply are ignored.
+- **Matching** a name to a dish uses word overlap (Jaccard) plus a containment bonus over each name and its
+  aliases. An exact match scores 1. A score below 0.5 means "not in your table": Kinetic asks you rather than
+  guessing. Your saved dishes get +0.05, so they win ties.
+- **Portion:**
+  - The model's grams if they're 20–1500 g.
+  - Otherwise a count × the dish's household portion ("2 rotis"), or half a portion if it says "half".
+  - Otherwise one portion.
+- **Calories** = kcal per 100 g × grams ÷ 100, always shown as a range kcal × (1 ± spread).
+  - Spread is per dish: 0.1–0.4 for the starter table, 0.1 for your dishes, 0.05 for barcode products.
+- **Confidence shown** = model confidence × match score.
+- **Starter table v1:** 87 typical home-style values compiled for Kinetic. They are approximate, not lab
+  measurements and not IFCT. A test checks every entry is internally consistent (4P + 4C + 9F within 25 % of
+  kcal) and has a sane portion and spread.
+- **Learning:** correcting an item or entering a dish saves it as yours. The model's name for it becomes an alias,
+  so the next photo matches your dish.
+- Tested in `FoodTest`, `OpenFoodFactsTest` and `RepositoryFakeDataTest.foodMealsSavedDishesRepeatAndPhotos`.
+

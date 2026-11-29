@@ -12,8 +12,8 @@ android {
         applicationId = "dev.kinetic.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5.0"
+        versionCode = 6
+        versionName = "0.6.0"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -37,6 +37,7 @@ dependencies {
     implementation(project(":feature-today"))
     implementation(project(":feature-log"))
     implementation(project(":feature-explore"))
+    implementation(project(":data-food"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

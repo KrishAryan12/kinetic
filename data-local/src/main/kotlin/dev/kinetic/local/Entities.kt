@@ -161,3 +161,29 @@ data class TagMarkEntity(val tag: String, val localEpochDay: Long, val atMs: Lon
 /** Your calendar category correction for a normalised event title. Always wins over the rules. */
 @Entity(tableName = "calendar_rule")
 data class CalendarRuleEntity(@PrimaryKey val titleKey: String, val category: String, val updatedMs: Long)
+
+/** One confirmed item of a meal log. Calories were computed from a database entry, never from the photo model. */
+@Entity(tableName = "meal_item", indices = [Index(value = ["logId"])])
+data class MealItemEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val logId: String, val name: String, val dishId: String, val grams: Double,
+    val kcal: Double, val kcalLow: Double, val kcalHigh: Double, val protein: Double, val carbs: Double, val fat: Double,
+    /** FoodSource name. */
+    val source: String,
+    /** Recogniser confidence 0–1, null when added by hand. */
+    val confidence: Double? = null,
+    val recognisedAs: String? = null,
+)
+
+/** Your own dish: created from a corrected item, a barcode product or manual entry. Wins over the starter table. */
+@Entity(tableName = "saved_dish")
+data class SavedDishEntity(
+    @PrimaryKey val id: String, val name: String, val aliases: String,
+    val kcal100: Double, val protein100: Double, val carbs100: Double, val fat100: Double,
+    val portionName: String, val portionGrams: Double, val uses: Int = 0, val lastUsedMs: Long = 0,
+)
+
+/** Photo kept in app-private storage for a meal; deletable on its own. */
+@Entity(tableName = "meal_photo")
+data class MealPhotoEntity(@PrimaryKey val logId: String, val path: String, val takenMs: Long)
+

@@ -87,7 +87,7 @@ fun AppShell() {
     val openActivity: (String) -> Unit = { key -> nav.navigate("activity/" + android.net.Uri.encode(key)) }
     val logNav = LogNav(
         newActivity = { t -> nav.navigate("editor?kind=ACTIVITY&type=${t ?: "none"}") },
-        newMeal = { nav.navigate("editor?kind=MEAL") },
+        newMeal = { nav.navigate("food") },
         editLog = { id -> nav.navigate("editor?id=$id&kind=" + "ANY") },
         openActivity = openActivity,
     )
@@ -110,6 +110,7 @@ fun AppShell() {
             composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
             composable(Tab.SYSTEM.route) { DataHealthRoute() }
             composable(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
+            composable("food", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
             composable("calendar", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.today.CalendarRoute(onBack = { nav.popBackStack() }) }
             composable("relation/{x}/{y}/{lag}", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { RelationRoute(onBack = { nav.popBackStack() }) }
             composable(Tab.LOG.route) { LogRoute(logNav) }
