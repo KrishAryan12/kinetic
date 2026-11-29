@@ -116,7 +116,7 @@ class FakeHealthSource(
         if (missingNight(wake) || missingDay(wake)) return null
         val r = rnd(dayIndex(wake) * 13)
         val bed = wake.minusDays(1).atTime(23, 0).plusMinutes(r.nextLong(0, 75))
-        val up = wake.atTime(6, 30).plusMinutes(r.nextLong(0, 70))
+        val up = wake.atTime(6, 45).plusMinutes(r.nextLong(0, 45)).plusMinutes(java.time.Duration.between(wake.minusDays(1).atTime(23, 0), bed).toMinutes() / 3)
         return bed to up
     }
 
@@ -126,7 +126,9 @@ class FakeHealthSource(
         return !t.isBefore(s.first) && t.isBefore(s.second)
     }
 
-    private fun restingHr(d: LocalDate) = 62.0 + 1.5 * sin(dayIndex(d) / 9.0) + (if (ill(d)) 8.0 else 0.0)
+    private fun playedDayBefore(d: LocalDate) = exercisesOn(d.minusDays(1)).any { it.type == "BADMINTON" }
+    /** Demo effects: badminton the day before → resting HR +2.5, HRV −5 ms; a late bedtime shortens the night. */
+    private fun restingHr(d: LocalDate) = 62.0 + 1.5 * sin(dayIndex(d) / 9.0) + (if (ill(d)) 8.0 else 0.0) + (if (playedDayBefore(d)) 2.5 else 0.0)
 
     private fun generate(type: HealthType, from: Long, to: Long): List<JsonObject> {
         val end = minOf(to, clock())
@@ -213,7 +215,7 @@ class FakeHealthSource(
             }
         }
         HealthType.DAILY_RESTING_HR -> daily(d, "beatsPerMinute", restingHr(d).roundToInt().toString(), type)
-        HealthType.DAILY_HRV -> daily(d, "averageHeartRateVariabilityMilliseconds", (45.0 * (if (ill(d)) 0.7 else 1.0) + rnd(dayIndex(d) * 3).nextDouble(-6.0, 6.0)), type)
+        HealthType.DAILY_HRV -> daily(d, "averageHeartRateVariabilityMilliseconds", (45.0 * (if (ill(d)) 0.7 else 1.0) - (if (playedDayBefore(d)) 5.0 else 0.0) + rnd(dayIndex(d) * 3).nextDouble(-6.0, 6.0)), type)
         HealthType.DAILY_SPO2 -> daily(d, "averagePercentage", 96.5 + rnd(dayIndex(d) * 5).nextDouble(-1.0, 1.0), type)
         HealthType.DAILY_RESP_RATE -> daily(d, "breathsPerMinute", 14.5 + (if (ill(d)) 1.5 else 0.0) + rnd(dayIndex(d) * 11).nextDouble(-0.6, 0.6), type)
         HealthType.DAILY_SLEEP_TEMP -> daily(d, "nightlyTemperatureDeviationCelsius", (if (ill(d)) 0.8 else 0.0) + rnd(dayIndex(d) * 17).nextDouble(-0.3, 0.3), type)

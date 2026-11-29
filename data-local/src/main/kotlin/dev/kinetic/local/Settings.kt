@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -16,6 +17,8 @@ class Settings(private val context: Context) {
     private val fakeKey = booleanPreferencesKey("fake_mode")
     private val consentKey = longPreferencesKey("last_consent_ms")
     private val writeKey = booleanPreferencesKey("write_back")
+    private val mutedKey = stringSetPreferencesKey("muted_insights")
+    private val dismissedKey = stringSetPreferencesKey("dismissed_insights")
 
     /** Fake-data mode: sync reads the built-in generator instead of Google Health. Separate database file. */
     val fakeMode: Flow<Boolean> = context.dataStore.data.map { it[fakeKey] ?: false }
@@ -26,6 +29,12 @@ class Settings(private val context: Context) {
     /** Write-back: logs are also saved to Google Health. Off by default; opt-in on the Log tab. */
     val writeBack: Flow<Boolean> = context.dataStore.data.map { it[writeKey] ?: false }
     suspend fun setWriteBack(on: Boolean) { context.dataStore.edit { it[writeKey] = on } }
+
+    /** Insight types the user muted, and individual insights dismissed (by id). */
+    val mutedInsights: Flow<Set<String>> = context.dataStore.data.map { it[mutedKey] ?: emptySet() }
+    val dismissedInsights: Flow<Set<String>> = context.dataStore.data.map { it[dismissedKey] ?: emptySet() }
+    suspend fun mute(type: String, on: Boolean) { context.dataStore.edit { it[mutedKey] = (it[mutedKey] ?: emptySet()).let { s -> if (on) s + type else s - type } } }
+    suspend fun dismiss(id: String) { context.dataStore.edit { it[dismissedKey] = (it[dismissedKey] ?: emptySet()) + id } }
 
     suspend fun isFake() = fakeMode.first()
     suspend fun setFake(on: Boolean) { context.dataStore.edit { it[fakeKey] = on } }

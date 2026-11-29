@@ -23,6 +23,7 @@ object AppModule {
     @Provides @Singleton fun holder(@ApplicationContext c: Context) = DatabaseHolder(c)
     @Provides @Singleton fun repo(h: DatabaseHolder) = dev.kinetic.local.HealthRepository(h)
     @Provides @Singleton fun logs(h: DatabaseHolder) = dev.kinetic.local.LogRepository(h)
+    @Provides @Singleton fun explore(h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, s: Settings) = dev.kinetic.local.ExploreRepository(h, r, s)
     @Provides @Singleton fun http(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 }

@@ -1,0 +1,100 @@
+package dev.kinetic.local
+
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import dev.kinetic.analytics.ActivityLoad
+import dev.kinetic.analytics.Verdict
+import dev.kinetic.health.FakeHealthSource
+import dev.kinetic.health.SyncEngine
+import dev.kinetic.model.HealthType
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.time.ZoneId
+
+/** End-to-end over the fake generator: sync → Room → repository flows the screens use. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RepositoryFakeDataTest {
+    private lateinit var db: KineticDatabase
+    private val zone = ZoneId.systemDefault()
+
+    @Before fun setUp() {
+        db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), KineticDatabase::class.java).allowMainThreadQueries().build()
+    }
+    @After fun tearDown() = db.close()
+
+    private suspend fun synced(): Pair<HealthRepository, LogRepository> {
+        val now = System.currentTimeMillis()
+        SyncEngine(FakeHealthSource(zone, clock = { now }), RoomSyncStore(db), { zone }, { now })
+            .run(HealthType.entries.toList(), backfillChunks = 3)
+        val h = DatabaseHolder.forTest(db, ApplicationProvider.getApplicationContext())
+        return HealthRepository(h) to LogRepository(h)
+    }
+
+    @Test fun rejectedRideLeavesTheTrace() = runTest {
+        val (repo, logs) = synced()
+        val d = repo.today().minusDays(1)
+        val s = repo.dayStartMs(d); val e = repo.dayStartMs(d.plusDays(1))
+        val ride = repo.activities(s, e).first().first { it.type == "MOTORCYCLE" }
+        assertTrue(repo.sessions(s, e).first().any { it.id == ride.key })
+        logs.note(ride.remoteId!!, verdict = Verdict.REJECTED)
+        assertTrue(repo.activities(s, e).first().first { it.key == ride.key }.rejected)
+        assertFalse("rejected ride still in trace", repo.sessions(s, e).first().any { it.id == ride.key })
+    }
+
+    @Test fun activityDetailHasLoadInputs() = runTest {
+        val (repo, _) = synced()
+        val (rest, max) = repo.loadBaselines().first()
+        assertNotNull("resting HR baseline", rest); assertNotNull("max HR", max)
+        val d = generateSequence(repo.today().minusDays(1)) { it.minusDays(1) }.first { it.dayOfWeek.value in setOf(1, 3, 5) }
+        val s = repo.dayStartMs(d); val e = repo.dayStartMs(d.plusDays(1))
+        val bad = repo.activities(s, e).first().first { it.type == "BADMINTON" }
+        val hr = repo.heartRate(bad.startMs - 300_000, bad.endMs + 300_000).first()
+        assertTrue("hr points ${hr.size}", hr.size > 10)
+        assertNotNull("load", ActivityLoad.compute(hr, bad.startMs, bad.endMs, rest, max))
+    }
+
+    @Test fun liveTraceUpdatesAfterRejecting() = runTest {
+        val (repo, logs) = synced()
+        val d = repo.today().minusDays(1)
+        val s = repo.dayStartMs(d); val e = repo.dayStartMs(d.plusDays(1))
+        val ride = repo.activities(s, e).first().first { it.type == "MOTORCYCLE" }
+        val latest = kotlinx.coroutines.flow.MutableStateFlow<List<dev.kinetic.analytics.RawSession>?>(null)
+        val job = launch(kotlinx.coroutines.Dispatchers.Default) { repo.sessions(s, e).collect { latest.value = it } }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            kotlinx.coroutines.withTimeout(10_000) { latest.first { it != null && it.any { r -> r.id == ride.key } } }
+            logs.note(ride.remoteId!!, verdict = Verdict.REJECTED)
+            kotlinx.coroutines.withTimeout(10_000) { latest.first { it != null && it.none { r -> r.id == ride.key } } }
+        }
+        job.cancel()
+    }
+
+    @Test fun exploreRunsOnFakeDataQuickly() = runTest {
+        val (repo, logs) = synced()
+        val h = DatabaseHolder.forTest(db, ApplicationProvider.getApplicationContext())
+        logs.ensureDefaultTags()
+        (1L..40L).forEach { k -> if (k % 3 == 0L) logs.setTag("Alcohol", repo.today().minusDays(k), true) else logs.setTag("Stress", repo.today().minusDays(k), k % 5 == 0L) }
+        val ex = ExploreRepository(h, repo, Settings(ApplicationProvider.getApplicationContext()))
+        val inputs = ex.inputs().first()
+        val t0 = System.nanoTime()
+        val r = dev.kinetic.analytics.Explore.analyze(inputs)
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        println("explore: ${r.matrix.n} days, ${r.matrix.features.size} features, ${r.relations.size} relations, ${r.findings.size} findings, ${ms} ms")
+        println("features: " + r.matrix.features.joinToString { it.key + "=" + r.matrix.col(it.key)!!.count { v -> v != null } })
+        r.findings.forEach { println("  " + it.sentence() + " rho=" + "%.2f".format(it.rho) + " q=" + "%.4f".format(it.q)) }
+        r.insights.forEach { println("  insight: " + it.title + " | " + it.body) }
+        assertTrue(r.matrix.features.size >= 15)
+        assertTrue(r.relations.isNotEmpty())
+        assertTrue("too slow: $ms ms", ms < 20_000)
+    }
+}

@@ -19,7 +19,12 @@ android {
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildTypes {
         release {
+            // Signed with the debug key on purpose: the OAuth client is registered for that SHA-1, and the
+            // phone can update in place over the debug build. Compose runs several times faster without
+            // debuggable + with R8, which is what removes most of the jank.
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -31,6 +36,7 @@ dependencies {
     implementation(project(":feature-system"))
     implementation(project(":feature-today"))
     implementation(project(":feature-log"))
+    implementation(project(":feature-explore"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -41,4 +47,5 @@ dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.okhttp)
+    implementation(libs.androidx.profileinstaller)
 }

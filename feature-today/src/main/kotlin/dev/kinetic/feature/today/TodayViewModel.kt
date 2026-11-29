@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -42,7 +43,9 @@ sealed interface TodayUi {
 class TodayViewModel @Inject constructor(private val repo: HealthRepository, settings: Settings) : ViewModel() {
     private val minute = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000) } }
 
-    val ui: StateFlow<TodayUi> = minute.map { repo.today() }.flatMapLatest { date -> build(date) }
+    val ui: StateFlow<TodayUi> = minute.map { repo.today() }.distinctUntilChanged().flatMapLatest { date -> build(date) }
+        // Only the clock moves each minute; the queries above rebuild when the date changes.
+        .combine(minute) { ui, t -> if (ui is TodayUi.Ready) ui.copy(nowMs = t) else ui }
         .combine(settings.fakeMode) { ui, fake -> if (ui is TodayUi.Ready) ui.copy(fake = fake) else if (ui is TodayUi.Empty) TodayUi.Empty(fake) else ui }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi.Loading)
 

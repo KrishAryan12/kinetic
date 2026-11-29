@@ -49,6 +49,9 @@ import dev.kinetic.designsystem.Radius
 import dev.kinetic.designsystem.Space
 import dev.kinetic.designsystem.pressable
 import androidx.navigation.navArgument
+import dev.kinetic.feature.explore.ExploreNav
+import dev.kinetic.feature.explore.ExploreRoute
+import dev.kinetic.feature.explore.RelationRoute
 import dev.kinetic.feature.log.ActivityRoute
 import dev.kinetic.feature.log.EditorRoute
 import dev.kinetic.feature.log.LogNav
@@ -87,6 +90,7 @@ fun AppShell() {
         editLog = { id -> nav.navigate("editor?id=$id&kind=" + "ANY") },
         openActivity = openActivity,
     )
+    val exploreNav = ExploreNav(relation = { x, y, lag -> nav.navigate("relation/${android.net.Uri.encode(x)}/${android.net.Uri.encode(y)}/$lag") })
     val route = entry?.destination?.route
     val onTab = Tab.entries.any { it.route == route }
 
@@ -104,7 +108,8 @@ fun AppShell() {
             composable(Tab.TODAY.route) { TodayRoute(todayNav) }
             composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
             composable(Tab.SYSTEM.route) { DataHealthRoute() }
-            composable(Tab.EXPLORE.route) { Soon("Explore", "Relationships between your metrics, tags and activities. Coming in Phase 4.") }
+            composable(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
+            composable("relation/{x}/{y}/{lag}", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { RelationRoute(onBack = { nav.popBackStack() }) }
             composable(Tab.LOG.route) { LogRoute(logNav) }
             composable(
                 "editor?kind={kind}&id={id}&type={type}",

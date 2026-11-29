@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -257,9 +258,15 @@ fun AnimatedNumber(value: Int, style: TextStyle, color: Color, modifier: Modifie
  */
 fun Modifier.reveal(index: Int): Modifier = composed {
     val reduced = Kinetic.reducedMotion
-    val a = remember { Animatable(if (reduced) 1f else 0f) }
+    // Saved across tab switches / back navigation so a revisit shows content at once instead of replaying.
+    var shown by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(reduced) }
+    val a = remember { Animatable(if (shown) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (!reduced) { kotlinx.coroutines.delay(60L * index); a.animateTo(1f, tween(Motion.SLOW, easing = Motion.Emphasized)) }
+        if (!shown) {
+            kotlinx.coroutines.delay(35L * index.coerceAtMost(6)) // whole cascade ≤ ~210 ms
+            a.animateTo(1f, tween(320, easing = Motion.Emphasized))
+            shown = true
+        }
     }
-    graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 12.dp.toPx() }
+    graphicsLayer { alpha = a.value; translationY = (1f - a.value) * 10.dp.toPx() }
 }

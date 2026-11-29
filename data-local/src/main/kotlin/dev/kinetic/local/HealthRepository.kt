@@ -115,6 +115,11 @@ class HealthRepository(private val holder: DatabaseHolder) {
         }
     }
 
+    /** Sum of an interval type (steps, distance) over a time range; null when there are no records at all. */
+    fun intervalSum(type: HealthType, fromMs: Long, toMs: Long): Flow<Double?> = dao.flatMapLatest { d ->
+        d.observeSamples(type.id, fromMs, toMs).map { rows -> if (rows.isEmpty()) null else rows.sumOf { it.value } }
+    }
+
     /** Resting heart rate median over the last 60 days and highest heart rate in the last 180 days (load inputs). */
     fun loadBaselines(): Flow<Pair<Double?, Double?>> = dao.flatMapLatest { d ->
         combine(daily(HealthType.DAILY_RESTING_HR, 60), d.observeMax(HealthType.HEART_RATE.id, System.currentTimeMillis() - 180 * 86_400_000L)) { rhr, max ->

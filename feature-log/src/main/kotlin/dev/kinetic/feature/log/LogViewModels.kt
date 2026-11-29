@@ -169,13 +169,27 @@ class EditorViewModel @Inject constructor(
     fun today() = repo.today()
 }
 
+data class AfterEffects(
+    val night: dev.kinetic.analytics.SleepStats?,
+    val nightStartMs: Long?,
+    val hrv: Double?, val hrvUsual: Double?,
+    val rhr: Double?, val rhrUsual: Double?,
+)
+
 data class ActivityUi(
     val activity: Activity,
     val hr: List<Pair<Long, Double>>,
     val load: ActivityLoad.Result?,
+    val trimp: Double?,
     val restHr: Double?,
     val maxHr: Double?,
+    val minHr: Double?,
+    val hrr1: Double?, val hrr2: Double?,
+    val drift: Double?,
+    val steps: Double?, val distanceM: Double?,
     val history: List<Activity>,
+    val usualMinutes: Double?, val usualAvgHr: Double?, val usualTrimp: Double?,
+    val after: AfterEffects?,
     val status: WriteStatus,
 )
 
@@ -190,19 +204,54 @@ class ActivityViewModel @Inject constructor(
 ) : ViewModel() {
     val key: String = android.net.Uri.decode(saved.get<String>("key").orEmpty())
 
+    private fun after(a: Activity): kotlinx.coroutines.flow.Flow<AfterEffects?> {
+        val zone = ZoneId.systemDefault()
+        val endDay = Instant.ofEpochMilli(a.endMs).atZone(zone).toLocalDate()
+        val wake = endDay.plusDays(1)
+        if (wake.isAfter(repo.today())) return flowOf(null)
+        return combine(
+            repo.nights(2, wake),
+            repo.daily(dev.kinetic.model.HealthType.DAILY_HRV, 61, wake),
+            repo.daily(dev.kinetic.model.HealthType.DAILY_RESTING_HR, 61, wake),
+        ) { ns, hrv, rhr ->
+            val n = ns.filter { it.mainSleep && it.startMs >= a.endMs && it.startMs - a.endMs < 20 * 3_600_000L }.minByOrNull { it.startMs }
+            fun usual(l: List<dev.kinetic.analytics.DayValue>) = l.dropLast(1).mapNotNull { it.value }.takeIf { it.size >= 7 }?.let(dev.kinetic.analytics.Baseline::median)
+            AfterEffects(n?.let(dev.kinetic.analytics.SleepCalc::stats), n?.startMs, hrv.lastOrNull()?.value, usual(hrv), rhr.lastOrNull()?.value, usual(rhr))
+        }
+    }
+
     val ui: StateFlow<ActivityUi?> = repo.activity(key).flatMapLatest { a ->
         if (a == null) flowOf(null) else {
             val now = System.currentTimeMillis()
-            val histFrom = now - 60 * 86_400_000L
-            combine(
+            val histFrom = now - 120 * 86_400_000L
+            val metrics = combine(
                 repo.heartRate(a.startMs - 5 * 60_000L, a.endMs + 5 * 60_000L),
+                repo.intervalSum(dev.kinetic.model.HealthType.STEPS, a.startMs, a.endMs),
+                repo.intervalSum(dev.kinetic.model.HealthType.DISTANCE, a.startMs, a.endMs),
+            ) { hr, st, dist -> Triple(hr, st, dist) }
+            combine(
+                metrics,
                 repo.loadBaselines(),
                 repo.activities(histFrom, now),
                 combine(logs.logs(a.startMs - 1, a.endMs + 1), settings.writeBack) { l, wb -> LogModel.status(a, l.associateBy { it.id }, wb) },
-            ) { hr, base, hist, status ->
+                after(a),
+            ) { (hr, steps, dist), base, hist, status, aft ->
                 val (rest, max) = base
-                val same = hist.filter { it.type == a.type && !it.rejected }.takeLast(10)
-                ActivityUi(a, hr, ActivityLoad.compute(hr, a.startMs, a.endMs, rest, max), rest, max, same, status)
+                val inSession = hr.filter { it.first in a.startMs until a.endMs }
+                val load = ActivityLoad.compute(hr, a.startMs, a.endMs, rest, max)
+                val avg = load?.avgHr ?: a.avgHr ?: inSession.takeIf { it.isNotEmpty() }?.map { it.second }?.average()
+                val same = hist.filter { it.type == a.type && !it.rejected }
+                val prev = same.filter { it.key != a.key && it.startMs < a.startMs }
+                val (r1, r2) = dev.kinetic.analytics.HeartRate.recovery(hr, a.endMs)
+                fun med(xs: List<Double>) = xs.takeIf { it.size >= 2 }?.let(dev.kinetic.analytics.Baseline::median)
+                ActivityUi(
+                    a, hr, load, dev.kinetic.analytics.Load.banister(a.minutes.toDouble(), avg, rest, max), rest, max,
+                    inSession.minOfOrNull { it.second }, r1, r2, dev.kinetic.analytics.HeartRate.drift(hr, a.startMs, a.endMs),
+                    steps, dist?.div(1000.0), same.takeLast(10),
+                    med(prev.map { it.minutes.toDouble() }), med(prev.mapNotNull { it.avgHr }),
+                    med(prev.mapNotNull { p -> dev.kinetic.analytics.Load.banister(p.minutes.toDouble(), p.avgHr, rest, max) }),
+                    aft, status,
+                )
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

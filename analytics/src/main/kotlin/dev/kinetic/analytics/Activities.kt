@@ -108,10 +108,12 @@ data class Activity(
  *     Each remote merges at most once. Times and heart-rate figures come from the band; type, effort and notes
  *     from the user.
  *  3. Session notes override the type or reject a detection; auto-detected rides need confirming.
+ *  0. First, remote sessions that overlap ≥ 50% and are the same category (or generic) are one session recorded
+ *     twice (band and phone): the longer one is kept, and a note on any copy applies to it (v2).
  * Pure and deterministic.
  */
 object ActivityMerge {
-    const val VERSION = 1
+    const val VERSION = 2
     const val MIN_OVERLAP = 0.5
 
     fun overlapFraction(a0: Long, a1: Long, b0: Long, b1: Long): Double {
@@ -123,8 +125,28 @@ object ActivityMerge {
     private fun compatible(local: String, remote: String?) =
         remote == null || remote in ActivityTypes.generic || remote == local || ActivityTypes.category(remote) == ActivityTypes.category(local)
 
-    fun merge(remote: List<RemoteActivity>, local: List<LocalActivity>, notes: List<SessionNote> = emptyList()): List<Activity> {
-        val noteBy = notes.associateBy { it.remoteId }
+    /** Collapses duplicate remote recordings; returns kept sessions and, for each kept id, the ids folded into it. */
+    fun dedupe(remote: List<RemoteActivity>): Pair<List<RemoteActivity>, Map<String, List<String>>> {
+        val kept = mutableListOf<RemoteActivity>(); val folded = mutableMapOf<String, MutableList<String>>()
+        remote.sortedByDescending { it.endMs - it.startMs }.forEach { r ->
+            val dup = kept.firstOrNull { k ->
+                overlapFraction(k.startMs, k.endMs, r.startMs, r.endMs) >= MIN_OVERLAP &&
+                    (k.type == r.type || k.type in ActivityTypes.generic || r.type in ActivityTypes.generic || ActivityTypes.category(k.type) == ActivityTypes.category(r.type))
+            }
+            if (dup == null) kept += r else folded.getOrPut(dup.id) { mutableListOf() } += r.id
+        }
+        return kept.sortedBy { it.startMs } to folded
+    }
+
+    fun merge(remote0: List<RemoteActivity>, local: List<LocalActivity>, notes: List<SessionNote> = emptyList()): List<Activity> {
+        // Kinetic's own written-back records must never be folded away from their log.
+        val ownNames = local.mapNotNull { it.remoteName }.toSet()
+        val (dd, folded) = dedupe(remote0.filter { it.id !in ownNames })
+        val remote = dd + remote0.filter { it.id in ownNames }
+        val rawNotes = notes.associateBy { it.remoteId }
+        // A note on any folded copy counts for the kept session; the kept session's own note wins.
+        val noteBy = rawNotes.toMutableMap()
+        folded.forEach { (keep, ids) -> if (keep !in noteBy) ids.firstNotNullOfOrNull { rawNotes[it] }?.let { noteBy[keep] = it } }
         val remoteById = remote.associateBy { it.id }
         val claimed = mutableMapOf<String, LocalActivity>() // remote id → local
         val unmatched = mutableListOf<LocalActivity>()

@@ -80,4 +80,15 @@ class ActivitiesTest {
         assertNull(ActivityLoad.compute(listOf(0L to 120.0, m to 125.0), 0, 2 * m, null, 190.0))
         assertNull(ActivityLoad.compute(listOf(0L to 120.0, m to 125.0), 0, 2 * m, 60.0, 70.0))
     }
+
+    @Test fun duplicateRecordingsCollapseAndRejectionSticks() {
+        val t = 1_700_000_000_000L
+        val band = RemoteActivity("band", "MOTORCYCLE", null, t, t + 30 * 60_000L, false, 88.0, null)
+        val phone = RemoteActivity("phone", "MOTORCYCLE", null, t + 2 * 60_000L, t + 28 * 60_000L, false, null, null)
+        val m = ActivityMerge.merge(listOf(band, phone), emptyList())
+        assertEquals(1, m.size); assertEquals("r:band", m[0].key)
+        // Rejecting either copy hides the ride.
+        val rej = ActivityMerge.merge(listOf(band, phone), emptyList(), listOf(SessionNote("phone", Verdict.REJECTED, null, null, null)))
+        assertEquals(1, rej.size); assertTrue(rej[0].rejected)
+    }
 }
