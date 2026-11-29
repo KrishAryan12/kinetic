@@ -1,8 +1,6 @@
 package dev.kinetic.feature.today
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,13 +14,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -33,19 +35,24 @@ import dev.kinetic.analytics.RecoveryResult
 import dev.kinetic.analytics.SleepCalc
 import dev.kinetic.analytics.Stage
 import dev.kinetic.designsystem.Band
+import dev.kinetic.designsystem.Card
 import dev.kinetic.designsystem.Figure
 import dev.kinetic.designsystem.HypnoSpan
 import dev.kinetic.designsystem.HypnoStage
 import dev.kinetic.designsystem.Hypnogram
+import dev.kinetic.designsystem.KIcons
 import dev.kinetic.designsystem.Kinetic
 import dev.kinetic.designsystem.KineticType
-import dev.kinetic.designsystem.Panel
+import dev.kinetic.designsystem.Radius
+import dev.kinetic.designsystem.RoundButton
 import dev.kinetic.designsystem.SectionLabel
+import dev.kinetic.designsystem.Segmented
 import dev.kinetic.designsystem.SeriesPoint
 import dev.kinetic.designsystem.Space
-import dev.kinetic.designsystem.TactileGhost
 import dev.kinetic.designsystem.TimeSeriesChart
 import dev.kinetic.designsystem.ZBar
+import dev.kinetic.designsystem.pressable
+import dev.kinetic.designsystem.reveal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -56,30 +63,26 @@ private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM")
 private fun hhmm(ms: Long, off: Int) = Instant.ofEpochMilli(ms).atOffset(ZoneOffset.ofTotalSeconds(off)).toLocalTime().toString().take(5)
 
 @Composable
-fun DetailScaffold(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+fun DetailScaffold(title: String, onBack: () -> Unit, glow: Color = Kinetic.colors.textDim, content: @Composable () -> Unit) {
     val c = Kinetic.colors
-    Column(Modifier.fillMaxSize().background(c.base).verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
-        Spacer(Modifier.height(Space.m))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("‹ back", style = KineticType.figure, color = c.textDim, modifier = Modifier.clickable(onClick = onBack).padding(vertical = Space.s, horizontal = 2.dp))
+    Ambient(glow) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
+            Spacer(Modifier.height(Space.l))
+            Box(Modifier.size(44.dp).clip(Radius.pill).background(c.surfaceHigh).pressable(onBack, "Back", scale = 0.9f), contentAlignment = Alignment.Center) {
+                Icon(KIcons.Back, contentDescription = "Back", tint = c.text, modifier = Modifier.size(22.dp))
+            }
+            Spacer(Modifier.height(Space.l))
+            Text(title, style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() }.reveal(0))
+            Spacer(Modifier.height(Space.m))
+            content()
+            Spacer(Modifier.height(96.dp))
         }
-        Text(title, style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(Space.m))
-        content()
-        Spacer(Modifier.height(Space.xxl))
     }
 }
 
 @Composable
-private fun RangePicker(selected: Int, options: List<Int>, onPick: (Int) -> Unit) {
-    val c = Kinetic.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-        options.forEach { d ->
-            val on = d == selected
-            Text("${d} D", style = KineticType.label, color = if (on) c.base else c.textDim,
-                modifier = Modifier.background(if (on) c.text else c.base).border(1.dp, c.line).clickable { onPick(d) }.padding(horizontal = Space.m, vertical = Space.s))
-        }
-    }
+private fun Explain(text: String) {
+    Card(Modifier.fillMaxWidth()) { Text(text, style = KineticType.body, color = Kinetic.colors.textDim) }
 }
 
 @Composable
@@ -87,36 +90,38 @@ fun MetricRoute(onBack: () -> Unit, vm: MetricViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = Kinetic.colors
     val def = vm.def
-    DetailScaffold(def.label, onBack) {
-        val u = ui ?: run { Text("Loading…", style = KineticType.figure, color = c.textDim); return@DetailScaffold }
+    val col = c.of(def.signal).let { if (def.key == "rhr") c.heart else it }
+    DetailScaffold(def.label, onBack, col) {
+        val u = ui ?: run { Text("Loading…", style = KineticType.label, color = c.textDim); return@DetailScaffold }
         val scale: (Double) -> Double = { if (def.key == "sleep") it / 60.0 else it }
         val unit = if (def.key == "sleep") "h" else def.unit
-        Figure(fmt(u.todayValue?.let(scale), def.decimals), unit, missingReason = "no value today", style = KineticType.display)
+        Figure(fmt(u.todayValue?.let(scale), def.decimals), unit, missingReason = "No value today yet", style = KineticType.display, modifier = Modifier.reveal(1))
         val b = u.baseline?.takeIf { it.ready }
         val med = b?.let { if (def.logScale) exp(it.median) else it.median }
         Text(when {
-            b == null -> "Baseline building: ${u.baseline?.n ?: 0}/${Baseline.MIN_N} days with data in the last ${Baseline.WINDOW_DAYS}."
-            else -> "60-day median ${fmt(scale(med!!), def.decimals)} $unit · n = ${b.n}"
-        }, style = KineticType.figure, color = c.textDim)
-        Spacer(Modifier.height(Space.m))
-        RangePicker(u.days, listOf(14, 30, 90)) { vm.range.value = it }
+            b == null -> "Learning your usual range · ${u.baseline?.n ?: 0} of ${Baseline.MIN_N} days"
+            else -> "Usually ${fmt(scale(med!!), def.decimals)} $unit · based on ${b.n} days"
+        }, style = KineticType.label, color = c.textDim, modifier = Modifier.reveal(1))
+        Spacer(Modifier.height(Space.l))
+        val opts = listOf(14, 30, 90)
+        Segmented(opts.map { "$it days" }, opts.indexOf(u.days).coerceAtLeast(0), { vm.range.value = opts[it] }, Modifier.fillMaxWidth().reveal(2))
         Spacer(Modifier.height(Space.m))
         val band = b?.let { if (def.logScale) Band(exp(it.median - it.sigma), exp(it.median + it.sigma)) else Band(it.median - it.sigma, it.median + it.sigma) }
-        TimeSeriesChart(
-            points = u.series.map { SeriesPoint(it.epochDay, it.value?.let(scale)) },
-            color = c.of(def.signal),
-            band = band?.let { Band(scale(it.lo), scale(it.hi)) },
-            label = { p -> LocalDate.ofEpochDay(p.x).format(dayFmt) + "   " + (p.y?.let { "${fmt(it, def.decimals)} $unit" } ?: "missing") },
-            bars = def.key == "steps" || def.key == "sleep",
-        )
-        Text("Shaded band: your median ± 1 robust σ. Scrub to read days; pinch to zoom. Gaps are missing days.", style = KineticType.micro, color = c.textFaint)
-        SectionLabel("Days with data")
+        Card(Modifier.fillMaxWidth().reveal(3)) {
+            TimeSeriesChart(
+                points = u.series.map { SeriesPoint(it.epochDay, it.value?.let(scale)) },
+                color = col,
+                band = band?.let { Band(scale(it.lo), scale(it.hi)) },
+                label = { p -> LocalDate.ofEpochDay(p.x).format(dayFmt) + " · " + (p.y?.let { "${fmt(it, def.decimals)} $unit" } ?: "no reading") },
+                bars = def.key == "steps" || def.key == "sleep",
+            )
+        }
+        Text("Shaded: your usual range. Slide across to read a day; pinch to zoom.", style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
         val n = u.series.count { it.value != null }
-        Text("$n of ${u.days} (${u.days - n} missing)", style = KineticType.figure, color = c.text)
-        SectionLabel("How is this calculated?")
-        Text(def.explain, style = KineticType.body, color = c.textDim)
-        Text("Baseline v${Baseline.VERSION}: median and 1.4826 × MAD of the previous ${Baseline.WINDOW_DAYS} days, today excluded; needs ${Baseline.MIN_N} days.",
-            style = KineticType.figure, color = c.textDim, modifier = Modifier.padding(top = Space.s))
+        SectionLabel("Coverage")
+        Text("$n of ${u.days} days have a reading" + if (u.days > n) " · ${u.days - n} missing" else "", style = KineticType.body, color = c.text)
+        SectionLabel("How it's calculated")
+        Explain(def.explain + "\n\nYour usual range is the median of the previous ${Baseline.WINDOW_DAYS} days ± a robust spread (1.4826 × MAD), and needs ${Baseline.MIN_N} days. Baseline v${Baseline.VERSION}.")
     }
 }
 
@@ -124,62 +129,67 @@ fun MetricRoute(onBack: () -> Unit, vm: MetricViewModel = hiltViewModel()) {
 fun SleepRoute(onBack: () -> Unit, vm: SleepViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = Kinetic.colors
-    DetailScaffold("Sleep", onBack) {
-        val u = ui ?: run { Text("Loading…", style = KineticType.figure, color = c.textDim); return@DetailScaffold }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TactileGhost("‹", { vm.shift(-1) }, Modifier.width(64.dp))
-            Text("Night to " + u.wake.format(dayFmt), style = KineticType.bodyStrong, color = c.text, modifier = Modifier.weight(1f).padding(horizontal = Space.s))
-            TactileGhost("›", { vm.shift(1) }, Modifier.width(64.dp))
+    DetailScaffold("Sleep", onBack, c.sleep) {
+        val u = ui ?: run { Text("Loading…", style = KineticType.label, color = c.textDim); return@DetailScaffold }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(1)) {
+            RoundButton("‹", "Previous night", { vm.shift(-1) })
+            Text("Night before " + u.wake.format(dayFmt), style = KineticType.bodyStrong, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+            RoundButton("›", "Next night", { vm.shift(1) }, enabled = u.wake.isBefore(LocalDate.now()))
         }
-        Spacer(Modifier.height(Space.m))
+        Spacer(Modifier.height(Space.l))
         val n = u.night; val s = u.stats
         if (n == null || s == null) {
-            Panel { Text("No main sleep recorded for this night. Band not worn, or not synced yet.", style = KineticType.body, color = c.textDim) }
+            Card(Modifier.fillMaxWidth()) { Text("No main sleep recorded this night. The band may not have been worn, or it hasn't synced yet.", style = KineticType.body, color = c.textDim) }
         } else {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Figure(hm(s.asleepMin), style = KineticType.display.copy(fontSize = KineticType.hero.fontSize))
-                Spacer(Modifier.width(Space.m))
-                Text("${hhmm(n.startMs, n.offsetSec)} → ${hhmm(n.endMs, n.offsetSec)}", style = KineticType.figure, color = c.textDim, modifier = Modifier.padding(bottom = 6.dp))
+            Column(Modifier.reveal(2)) {
+                Figure("${s.asleepMin / 60}h ${"%02d".format(s.asleepMin % 60)}m", style = KineticType.display)
+                Text("${hhmm(n.startMs, n.offsetSec)} – ${hhmm(n.endMs, n.offsetSec)} · ${"%.0f".format(s.efficiency * 100)}% efficient · woke ${s.awakenings}×",
+                    style = KineticType.label, color = c.textDim)
             }
-            Text("in bed ${hm(s.inBedMin)} · efficiency ${"%.0f".format(s.efficiency * 100)}% · ${s.awakenings} awakenings", style = KineticType.figure, color = c.textDim)
-            Spacer(Modifier.height(Space.m))
+            Spacer(Modifier.height(Space.l))
             if (n.stages.isNotEmpty()) {
-                Row {
-                    Column(Modifier.width(44.dp).height(140.dp), verticalArrangement = Arrangement.SpaceEvenly) {
-                        listOf("wake", "rem", "light", "deep").forEach { Text(it, style = KineticType.micro, color = c.textFaint) }
+                Card(Modifier.fillMaxWidth().reveal(3)) {
+                    Column {
+                        Row {
+                            Column(Modifier.width(52.dp).height(150.dp), verticalArrangement = Arrangement.SpaceEvenly) {
+                                listOf("Awake", "REM", "Light", "Deep").forEach { Text(it, style = KineticType.micro, color = c.textFaint) }
+                            }
+                            Hypnogram(n.stages.mapNotNull { st ->
+                                val hs = when (st.stage) { Stage.AWAKE -> HypnoStage.AWAKE; Stage.REM -> HypnoStage.REM; Stage.LIGHT, Stage.ASLEEP -> HypnoStage.LIGHT; Stage.DEEP -> HypnoStage.DEEP; Stage.UNKNOWN -> null }
+                                hs?.let { HypnoSpan(st.startMs, st.endMs, it) }
+                            }, Modifier.weight(1f).height(150.dp))
+                        }
+                        Spacer(Modifier.height(Space.l))
+                        val total = s.byStage.values.sum().coerceAtLeast(1)
+                        listOf(Stage.DEEP to c.stageDeep, Stage.REM to c.stageRem, Stage.LIGHT to c.stageLight, Stage.AWAKE to c.stageAwake).forEach { (st, col) ->
+                            val m = s.byStage[st] ?: 0
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 5.dp)) {
+                                Text(st.name.lowercase().replaceFirstChar(Char::uppercase).replace("Rem", "REM"), style = KineticType.label, color = c.text, modifier = Modifier.width(64.dp))
+                                Box(Modifier.weight(1f).height(8.dp).clip(Radius.pill).background(c.line)) {
+                                    Box(Modifier.fillMaxWidth(m / total.toFloat()).height(8.dp).clip(Radius.pill).background(col))
+                                }
+                                Text(hm(m), style = KineticType.micro, color = c.textDim, textAlign = TextAlign.End, modifier = Modifier.width(76.dp))
+                            }
+                        }
                     }
-                    Hypnogram(n.stages.mapNotNull { st ->
-                        val hs = when (st.stage) { Stage.AWAKE -> HypnoStage.AWAKE; Stage.REM -> HypnoStage.REM; Stage.LIGHT, Stage.ASLEEP -> HypnoStage.LIGHT; Stage.DEEP -> HypnoStage.DEEP; Stage.UNKNOWN -> null }
-                        hs?.let { HypnoSpan(st.startMs, st.endMs, it) }
-                    }, Modifier.weight(1f).height(140.dp))
                 }
-                Spacer(Modifier.height(Space.m))
-                val total = s.byStage.values.sum().coerceAtLeast(1)
-                listOf(Stage.AWAKE to c.stageAwake, Stage.REM to c.stageRem, Stage.LIGHT to c.stageLight, Stage.DEEP to c.stageDeep).forEach { (st, col) ->
-                    val m = s.byStage[st] ?: 0
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
-                        Box(Modifier.size(10.dp).background(col))
-                        Text("  " + st.name.lowercase(), style = KineticType.figure, color = c.text, modifier = Modifier.width(80.dp))
-                        Box(Modifier.weight(1f).height(8.dp).background(c.line)) { Box(Modifier.fillMaxWidth(m / total.toFloat()).height(8.dp).background(col)) }
-                        Text("  ${hm(m)} · ${m * 100 / total}%", style = KineticType.figure, color = c.textDim, modifier = Modifier.width(120.dp))
-                    }
-                }
-            } else Text("No stage data for this night.", style = KineticType.figure, color = c.textFaint)
-            Text("Source: ${s.source}", style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
+            } else Text("No stage breakdown for this night.", style = KineticType.label, color = c.textFaint)
+            Text("Time asleep from ${s.source}", style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
         }
-        SectionLabel("Last 30 nights", trailing = u.needMin?.let { "need ${hm(it)}" })
-        Spacer(Modifier.height(Space.s))
-        TimeSeriesChart(
-            points = u.history.map { SeriesPoint(it.epochDay, it.value?.div(60.0)) },
-            color = c.sleep, band = u.needMin?.let { Band(it / 60.0 - 0.02, it / 60.0 + 0.02) },
-            label = { p -> LocalDate.ofEpochDay(p.x).format(dayFmt) + "   " + (p.y?.let { hm((it * 60).toInt()) } ?: "no night recorded") },
-            bars = true, height = 160.dp,
-        )
-        SectionLabel("Debt & need")
-        Text(when {
-            u.needMin == null -> "Sleep need appears after ${Baseline.MIN_N} recorded nights."
-            else -> "Need ${hm(u.needMin)} (v${SleepCalc.VERSION}: your 60-night median, at least 7 h). 7-night debt ${hm(u.debtMin ?: 0)}, counted only on nights with data."
-        }, style = KineticType.body, color = c.textDim)
+        SectionLabel("Last 30 nights", trailing = u.needMin?.let { "Your need ≈ ${hm(it)}" })
+        Card(Modifier.fillMaxWidth()) {
+            TimeSeriesChart(
+                points = u.history.map { SeriesPoint(it.epochDay, it.value?.div(60.0)) },
+                color = c.sleep, band = u.needMin?.let { Band(it / 60.0 - 0.03, it / 60.0 + 0.03) },
+                label = { p -> LocalDate.ofEpochDay(p.x).format(dayFmt) + " · " + (p.y?.let { hm((it * 60).toInt()) } ?: "no night recorded") },
+                bars = true, height = 170.dp,
+            )
+        }
+        SectionLabel("Need and debt")
+        Explain(when {
+            u.needMin == null -> "Your sleep need appears after ${Baseline.MIN_N} recorded nights."
+            else -> "Your need is the median of your last 60 nights, never below 7 hours (v${SleepCalc.VERSION}). This week's debt is ${hm(u.debtMin ?: 0)}, counted only on nights that were recorded."
+        })
     }
 }
 
@@ -187,38 +197,46 @@ fun SleepRoute(onBack: () -> Unit, vm: SleepViewModel = hiltViewModel()) {
 fun RecoveryRoute(onBack: () -> Unit, vm: TodayViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = Kinetic.colors
-    DetailScaffold("Recovery", onBack) {
-        val u = ui as? TodayUi.Ready ?: run { Text("No data yet.", style = KineticType.figure, color = c.textDim); return@DetailScaffold }
+    DetailScaffold("Recovery", onBack, c.recovery) {
+        val u = ui as? TodayUi.Ready ?: run { Text("No data yet.", style = KineticType.label, color = c.textDim); return@DetailScaffold }
         val r = u.facts.recovery
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RecoveryGauge(r)
-            Text(when (r) { is RecoveryResult.Score -> Recovery.band(r.value).replaceFirstChar(Char::uppercase); is RecoveryResult.Building -> "Building your baseline" },
-                style = KineticType.bodyStrong, color = c.text, modifier = Modifier.padding(start = Space.l))
+        Column(Modifier.fillMaxWidth().reveal(1), horizontalAlignment = Alignment.CenterHorizontally) {
+            RecoveryGauge(r, size = 200.dp)
+            Text(when (r) { is RecoveryResult.Score -> Recovery.band(r.value).replaceFirstChar(Char::uppercase); is RecoveryResult.Building -> "Learning your baseline" },
+                style = KineticType.bodyStrong, color = c.text)
         }
-        SectionLabel("Contributions (σ vs your baseline, + = better)")
-        when (r) {
-            is RecoveryResult.Score -> {
-                r.parts.forEach { p ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                        Text(p.label, style = KineticType.figure, color = c.text, modifier = Modifier.width(96.dp))
-                        ZBar(p.signedZ, c.recovery, Modifier.weight(1f).height(16.dp))
-                        Text("%+.1f × %.2f".format(p.signedZ, p.weight), style = KineticType.figure, color = c.textDim, modifier = Modifier.width(96.dp).padding(start = Space.s))
+        SectionLabel("What moved it", trailing = "vs your usual")
+        Card(Modifier.fillMaxWidth().reveal(2)) {
+            Column {
+                when (r) {
+                    is RecoveryResult.Score -> {
+                        r.parts.forEach { p ->
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+                                Text(p.label, style = KineticType.label, color = c.text, modifier = Modifier.width(96.dp))
+                                ZBar(p.signedZ, c.recovery, Modifier.weight(1f).height(18.dp))
+                                Text(if (p.signedZ >= 0) "better" else "worse", style = KineticType.micro, color = if (p.signedZ >= 0) c.ok else c.bad,
+                                    textAlign = TextAlign.End, modifier = Modifier.width(56.dp))
+                            }
+                        }
+                        if (r.missing.isNotEmpty()) Text("Not used today: ${r.missing.joinToString()}", style = KineticType.micro, color = c.warn, modifier = Modifier.padding(top = Space.s))
+                    }
+                    is RecoveryResult.Building -> r.progress.forEach { (k, n) ->
+                        Row(Modifier.padding(vertical = 6.dp)) {
+                            Text(Metrics.byKey(k)?.label ?: k, style = KineticType.label, color = c.text, modifier = Modifier.weight(1f))
+                            Text("$n of ${Baseline.MIN_N} days", style = KineticType.label, color = c.textDim)
+                        }
                     }
                 }
-                if (r.missing.isNotEmpty()) Text("Not used today (missing or baseline < ${Baseline.MIN_N}): ${r.missing.joinToString()}", style = KineticType.figure, color = c.warn, modifier = Modifier.padding(top = Space.s))
-            }
-            is RecoveryResult.Building -> r.progress.forEach { (k, n) ->
-                Text("${Metrics.byKey(k)?.label ?: k}: $n/${Baseline.MIN_N}", style = KineticType.figure, color = c.textDim)
             }
         }
-        SectionLabel("How is this calculated?")
-        Text(
-            "Recovery v${Recovery.VERSION} (my own heuristic). For each input: robust z = (today − 60-day median) ÷ (1.4826 × MAD), " +
-                "HRV on a log scale. Signs are flipped where lower is better (resting HR, respiratory rate, skin temperature), each z is " +
-                "clamped to ±3, then weighted (HRV 1.5, RHR 1.25, sleep 1.0, resp 0.75, temp 0.75) and averaged. The average goes through " +
-                "the normal CDF: 50 = exactly your baseline. Needs at least 2 inputs with ${Baseline.MIN_N}+ days of baseline; fewer than 3 inputs is marked low confidence. " +
-                "Reference for the HRV part: Plews et al., 2012 (ln rMSSD vs rolling baseline). Not a medical measure.",
-            style = KineticType.body, color = c.textDim,
+        SectionLabel("How it's calculated")
+        Explain(
+            "Each input is compared with your own last 60 days: how many robust standard deviations today sits from your median " +
+                "(HRV on a log scale). Lower is treated as better for resting heart rate, breathing rate and skin temperature. " +
+                "Each comparison is capped at ±3, weighted (HRV 1.5, resting HR 1.25, sleep 1.0, breathing 0.75, temperature 0.75) " +
+                "and averaged, then mapped onto 0–100 so that 50 means a typical day for you. It needs at least two inputs with " +
+                "${Baseline.MIN_N} days of history. Recovery v${Recovery.VERSION}, my own heuristic; the HRV approach follows Plews et al., 2012. " +
+                "It describes your data, it is not a medical measure."
         )
     }
 }
@@ -227,34 +245,39 @@ fun RecoveryRoute(onBack: () -> Unit, vm: TodayViewModel = hiltViewModel()) {
 fun TimelineRoute(onSleep: () -> Unit, vm: TimelineViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = Kinetic.colors
-    val u = ui ?: return LoadingState("Loading trace…")
-    Column(Modifier.fillMaxSize().background(c.base).verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
-        Spacer(Modifier.height(Space.l))
-        Text("Timeline", style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() })
-        Spacer(Modifier.height(Space.m))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TactileGhost("‹", { vm.shift(-1) }, Modifier.width(64.dp))
-            Text(u.date.format(DateTimeFormatter.ofPattern("EEEE d MMM")), style = KineticType.bodyStrong, color = c.text, modifier = Modifier.weight(1f).padding(horizontal = Space.s))
-            TactileGhost("›", { vm.shift(1) }, Modifier.width(64.dp))
-        }
-        Spacer(Modifier.height(Space.l))
-        DayTraceView(u.spans, u.hr, u.startMs, u.nowMs, laneHeight = 24.dp)
-        SectionLabel("Spans", trailing = "${u.spans.size}")
-        if (u.spans.isEmpty()) Text("Nothing recorded this day.", style = KineticType.figure, color = c.textFaint)
-        u.spans.forEach { s ->
-            Row(Modifier.fillMaxWidth().clickable(enabled = s.lane == Lane.SLEEP) { onSleep() }.padding(vertical = Space.s), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).background(c.of(s.lane)))
-                Text("  " + java.time.Instant.ofEpochMilli(s.startMs).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5),
-                    style = KineticType.figure, color = c.textDim, modifier = Modifier.width(64.dp))
-                Text(s.label, style = KineticType.body, color = c.text, modifier = Modifier.weight(1f))
-                Text((if (s.auto) "auto  " else "") + hm(s.minutes), style = KineticType.figure, color = c.textDim)
+    val u = ui ?: return LoadingState("Loading your day…")
+    Ambient(c.sleep) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
+            Spacer(Modifier.height(Space.xl))
+            Text("Timeline", style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() }.reveal(0))
+            Spacer(Modifier.height(Space.m))
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(1)) {
+                RoundButton("‹", "Previous day", { vm.shift(-1) })
+                Text(u.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), style = KineticType.bodyStrong, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                RoundButton("›", "Next day", { vm.shift(1) }, enabled = u.date.isBefore(LocalDate.now()))
             }
+            Spacer(Modifier.height(Space.l))
+            Card(Modifier.fillMaxWidth().reveal(2)) { Column { DayTraceView(u.spans, u.hr, u.startMs, u.nowMs, laneHeight = 24.dp) } }
+            SectionLabel("Moments", trailing = "${u.spans.size}")
+            if (u.spans.isEmpty()) Text("Nothing recorded this day.", style = KineticType.label, color = c.textFaint)
+            u.spans.forEachIndexed { i, s ->
+                Card(Modifier.fillMaxWidth().padding(bottom = Space.s).reveal(3 + i), onClick = if (s.lane == Lane.SLEEP) onSleep else null, padding = Space.m, shape = Radius.tile) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).clip(Radius.pill).background(c.of(s.lane)))
+                        Column(Modifier.weight(1f).padding(start = Space.m)) {
+                            Text(s.label, style = KineticType.bodyStrong, color = c.text)
+                            Text(Instant.ofEpochMilli(s.startMs).atZone(java.time.ZoneId.systemDefault()).toLocalTime().toString().take(5) + (if (s.auto) " · detected automatically" else " · logged"),
+                                style = KineticType.micro, color = c.textDim)
+                        }
+                        Text(hm(s.minutes), style = KineticType.label, color = c.text)
+                    }
+                }
+            }
+            if (u.hr.isNotEmpty()) {
+                SectionLabel("Heart rate")
+                Text("Range ${u.hr.minOf { it.second }.toInt()}–${u.hr.maxOf { it.second }.toInt()} bpm across ${u.hr.size} readings", style = KineticType.body, color = c.textDim)
+            }
+            Spacer(Modifier.height(96.dp))
         }
-        val hr = u.hr
-        if (hr.isNotEmpty()) {
-            SectionLabel("Heart rate")
-            Text("min ${hr.minOf { it.second }.toInt()} · max ${hr.maxOf { it.second }.toInt()} bpm · ${hr.size} samples", style = KineticType.figure, color = c.textDim)
-        }
-        Spacer(Modifier.height(Space.xxl))
     }
 }

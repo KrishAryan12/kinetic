@@ -36,6 +36,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kinetic.designsystem.Kinetic
 import dev.kinetic.designsystem.KineticType
+import dev.kinetic.designsystem.PrimaryButton
+import dev.kinetic.designsystem.SecondaryButton
+import dev.kinetic.designsystem.Radius
+import dev.kinetic.designsystem.Space
+import dev.kinetic.designsystem.pressable
+import androidx.compose.ui.draw.clip
 import dev.kinetic.feature.system.DataHealthViewModel.Companion.fmtTime
 
 @Composable
@@ -48,17 +54,17 @@ fun DataHealthRoute(vm: DataHealthViewModel = hiltViewModel()) {
 fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit, onFake: (Boolean) -> Unit) {
     val c = Kinetic.colors
     LazyColumn(
-        Modifier.fillMaxSize().background(c.base).padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        Modifier.fillMaxSize().background(c.base).padding(horizontal = Space.gutter),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Spacer(Modifier.height(12.dp)); Text("Data health", style = KineticType.title, color = c.text) }
+        item { Spacer(Modifier.height(24.dp)); Text("System", style = KineticType.title, color = c.text); Text("Data health, sync and storage", style = KineticType.label, color = c.textDim) }
         if (ui.fake) item { Banner("FAKE DATA MODE — generated data, separate database. Nothing here is yours.", c.warn) }
 
         item {
             Card("SIGN-IN") {
                 Line("Google Health", ui.auth)
                 if (!ui.fake) Line("Testing-mode expiry", ui.consentExpiryMs?.let { "≈ ${fmtTime(it)} (estimate: consent + 7 d)" } ?: "unknown until first consent")
-                if (ui.needsSignIn && !ui.fake) Button(onSignIn, Modifier.padding(top = 8.dp)) { Text("Sign in") }
+                if (ui.needsSignIn && !ui.fake) PrimaryButton("Connect Google Health", onSignIn, Modifier.fillMaxWidth().padding(top = 12.dp))
             }
         }
         item {
@@ -66,7 +72,7 @@ fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit,
                 Line("Last run", if (ui.syncing) "running…" else fmtTime(ui.lastRunMs))
                 ui.lastRunSummary?.let { Line("Result", it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Button(onSync, enabled = !ui.syncing) { Text(if (ui.syncing) "Syncing…" else "Sync now") }
+                    SecondaryButton(if (ui.syncing) "Syncing…" else "Sync now", onSync)
                     Spacer(Modifier.weight(1f))
                     Text("Fake data", style = KineticType.label, color = c.textDim)
                     Switch(ui.fake, onFake, Modifier.semantics { contentDescription = "Fake data mode" })
@@ -88,9 +94,9 @@ fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit,
                 Line("Raw pages kept (3 d TTL)", ui.rawPages.toString())
             }
         }
-        item { Text("DATA TYPES", style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = 8.dp)) }
+        item { Text("Data types", style = KineticType.headline, color = c.text, modifier = Modifier.padding(top = 16.dp)) }
         items(ui.rows, key = { it.type.id }) { TypeRowView(it, ui.nowMs) }
-        item { Spacer(Modifier.height(32.dp)) }
+        item { Spacer(Modifier.height(110.dp)) }
     }
 }
 
@@ -101,7 +107,7 @@ private fun TypeRowView(r: TypeRow, now: Long) {
     val color = when (r.status) {
         Status.OK -> c.ok; Status.STALE, Status.NO_DATA -> c.warn; Status.ERROR -> c.bad; Status.PENDING, Status.UNSUPPORTED -> c.textDim
     }
-    Column(Modifier.fillMaxWidth().background(c.surface).clickable { open = !open }.padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(Radius.tile).background(c.surface).pressable({ open = !open }, r.type.id, scale = 0.985f).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(r.type.id, style = KineticType.figure, color = c.text, modifier = Modifier.weight(1f))
             // Status is text plus colour, never colour alone.
@@ -136,8 +142,8 @@ private fun WeekStrip(days: List<Boolean>) {
 @Composable
 private fun Card(title: String, content: @Composable () -> Unit) {
     val c = Kinetic.colors
-    Column(Modifier.fillMaxWidth().background(c.surface).padding(12.dp)) {
-        Text(title, style = KineticType.label, color = c.textDim)
+    Column(Modifier.fillMaxWidth().clip(Radius.card).background(c.surface).padding(16.dp)) {
+        Text(title.lowercase().replaceFirstChar(Char::uppercase), style = KineticType.label, color = c.textDim)
         Spacer(Modifier.height(6.dp))
         content()
     }
@@ -147,7 +153,7 @@ private fun Card(title: String, content: @Composable () -> Unit) {
 private fun Line(k: String, v: String) {
     val c = Kinetic.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
-        Text(k, style = KineticType.figure, color = c.textDim, modifier = Modifier.width(150.dp))
+        Text(k, style = KineticType.figure, color = c.textDim, modifier = Modifier.width(140.dp))
         Text(v, style = KineticType.figure, color = c.text)
     }
 }
@@ -155,7 +161,7 @@ private fun Line(k: String, v: String) {
 @Composable
 private fun Banner(text: String, color: Color) {
     Text(text, color = Kinetic.colors.base, fontWeight = FontWeight.Bold, style = KineticType.label,
-        modifier = Modifier.fillMaxWidth().background(color).padding(10.dp))
+        modifier = Modifier.fillMaxWidth().clip(Radius.tile).background(color).padding(12.dp))
 }
 
 private fun age(ms: Long?, now: Long): String {

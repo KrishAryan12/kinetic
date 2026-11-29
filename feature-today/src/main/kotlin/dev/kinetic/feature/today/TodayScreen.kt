@@ -1,7 +1,6 @@
 package dev.kinetic.feature.today
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,10 +19,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -32,7 +35,9 @@ import dev.kinetic.analytics.Lane
 import dev.kinetic.analytics.Recovery
 import dev.kinetic.analytics.RecoveryResult
 import dev.kinetic.analytics.TraceSpan
+import dev.kinetic.designsystem.AnimatedNumber
 import dev.kinetic.designsystem.ArcGauge
+import dev.kinetic.designsystem.Card
 import dev.kinetic.designsystem.Chip
 import dev.kinetic.designsystem.Figure
 import dev.kinetic.designsystem.HrStrip
@@ -40,14 +45,17 @@ import dev.kinetic.designsystem.Kinetic
 import dev.kinetic.designsystem.KineticColors
 import dev.kinetic.designsystem.KineticType
 import dev.kinetic.designsystem.LaneSpan
-import dev.kinetic.designsystem.Panel
+import dev.kinetic.designsystem.PrimaryButton
+import dev.kinetic.designsystem.Radius
+import dev.kinetic.designsystem.SecondaryButton
 import dev.kinetic.designsystem.SectionLabel
 import dev.kinetic.designsystem.Space
 import dev.kinetic.designsystem.Sparkline
-import dev.kinetic.designsystem.TactileButton
-import dev.kinetic.designsystem.TactileGhost
 import dev.kinetic.designsystem.Tone
 import dev.kinetic.designsystem.TraceLane
+import dev.kinetic.designsystem.pressable
+import dev.kinetic.designsystem.reveal
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 data class TodayNav(
@@ -65,14 +73,16 @@ fun KineticColors.of(s: Signal): Color = when (s) {
 }
 
 fun KineticColors.of(l: Lane): Color = when (l) {
-    Lane.SLEEP -> sleep; Lane.ACTIVITY -> strain; Lane.RIDE -> text.copy(alpha = 0.6f); Lane.CALENDAR -> textDim; Lane.FOOD -> food
+    Lane.SLEEP -> sleep; Lane.ACTIVITY -> strain; Lane.RIDE -> textDim; Lane.CALENDAR -> textFaint; Lane.FOOD -> food
 }
+
+private fun laneName(l: Lane) = when (l) { Lane.SLEEP -> "Sleep"; Lane.ACTIVITY -> "Activity"; Lane.RIDE -> "Rides"; Lane.CALENDAR -> "Calendar"; Lane.FOOD -> "Food" }
 
 @Composable
 fun TodayRoute(nav: TodayNav, vm: TodayViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     when (val u = ui) {
-        TodayUi.Loading -> LoadingState("Opening encrypted store…")
+        TodayUi.Loading -> LoadingState("Opening your data…")
         is TodayUi.Empty -> EmptyToday(u.fake, nav)
         is TodayUi.Ready -> TodayScreen(u, nav)
     }
@@ -81,108 +91,150 @@ fun TodayRoute(nav: TodayNav, vm: TodayViewModel = hiltViewModel()) {
 @Composable
 fun LoadingState(text: String) {
     val c = Kinetic.colors
-    Box(Modifier.fillMaxSize().background(c.base), contentAlignment = Alignment.Center) { Text(text, style = KineticType.figure, color = c.textDim) }
+    Box(Modifier.fillMaxSize().background(c.base), contentAlignment = Alignment.Center) { Text(text, style = KineticType.label, color = c.textDim) }
+}
+
+/** Soft ambient light at the top of a screen, tinted by the screen's signal. The one glow per screen. */
+@Composable
+fun Ambient(color: Color, content: @Composable () -> Unit) {
+    val c = Kinetic.colors
+    Box(Modifier.fillMaxSize().background(c.base)) {
+        Box(Modifier.fillMaxWidth().height(420.dp).background(Brush.radialGradient(listOf(color.copy(alpha = 0.16f), Color.Transparent), radius = 900f, center = androidx.compose.ui.geometry.Offset(540f, -60f))))
+        content()
+    }
 }
 
 @Composable
 private fun EmptyToday(fake: Boolean, nav: TodayNav) {
     val c = Kinetic.colors
-    Column(Modifier.fillMaxSize().background(c.base).padding(Space.xl), verticalArrangement = Arrangement.Center) {
-        Text("No telemetry yet", style = KineticType.title, color = c.text)
-        Spacer(Modifier.height(Space.s))
-        Text(if (fake) "Fake mode is on. The first sync is still generating data."
-             else "Kinetic has nothing from Google Health yet. Sign in on System, or switch on fake data to explore.", style = KineticType.body, color = c.textDim)
-        Spacer(Modifier.height(Space.xl))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            TactileButton("Open System", nav.system, Modifier.weight(1f))
-            TactileGhost("Sync now", nav.sync, Modifier.weight(1f))
+    Ambient(c.recovery) {
+        Column(Modifier.fillMaxSize().padding(Space.gutter), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            ArcGauge(null, c.recovery, Modifier.size(160.dp).reveal(0))
+            Spacer(Modifier.height(Space.xl))
+            Text("Nothing to show yet", style = KineticType.title, color = c.text, modifier = Modifier.reveal(1))
+            Spacer(Modifier.height(Space.s))
+            Text(if (fake) "Fake data is on. The first sync is still generating your sample days."
+                 else "Connect Google Health on the System tab, or turn on fake data to look around.",
+                style = KineticType.body, color = c.textDim, textAlign = TextAlign.Center, modifier = Modifier.reveal(2))
+            Spacer(Modifier.height(Space.xxl))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.m), modifier = Modifier.reveal(3)) {
+                PrimaryButton("Open System", nav.system, Modifier.weight(1f))
+                SecondaryButton("Sync now", nav.sync, Modifier.weight(1f))
+            }
         }
     }
 }
+
+private fun greeting(): String = when (LocalTime.now().hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Good night" }
 
 @Composable
 fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
     val c = Kinetic.colors
     val f = u.facts
-    Column(Modifier.fillMaxSize().background(c.base).verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
-        Spacer(Modifier.height(Space.l))
-        // Header
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(u.date.format(DateTimeFormatter.ofPattern("EEEE")), style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() })
-                Text(u.date.format(DateTimeFormatter.ofPattern("d MMM yyyy")).uppercase(), style = KineticType.micro, color = c.textDim)
+    Ambient(c.recovery) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
+            Spacer(Modifier.height(Space.xl))
+            // Header
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(0)) {
+                Column(Modifier.weight(1f)) {
+                    Text(greeting(), style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() })
+                    Text(u.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")) + " · " + syncAge(u.lastSyncMs, u.nowMs),
+                        style = KineticType.label, color = c.textDim)
+                }
+                if (u.fake) Chip("Sample data", Tone.WARN)
             }
-            if (u.fake) Chip("Fake data", Tone.WARN) else Chip(syncAge(u.lastSyncMs, u.nowMs), if (u.lastSyncMs != null && u.nowMs - u.lastSyncMs < 2 * 3_600_000) Tone.OK else Tone.WARN)
-        }
-        Spacer(Modifier.height(Space.l))
+            Spacer(Modifier.height(Space.xl))
 
-        // Hero: recovery gauge + key figures
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RecoveryGauge(f.recovery, Modifier.clickable(onClickLabel = "Explain recovery") { nav.recovery() })
-            Column(Modifier.padding(start = Space.l).weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                Kv("SLEEP", f.sleep?.asleepMin?.let(::hm), c.sleep, "no main sleep yet") { nav.sleep() }
-                Kv("DEBT 7 D", f.sleepDebtMin?.let(::hm), c.sleep, "need ${Baseline.MIN_N} nights") { nav.sleep() }
+            // Hero ring
+            Column(Modifier.fillMaxWidth().reveal(1), horizontalAlignment = Alignment.CenterHorizontally) {
+                RecoveryGauge(f.recovery, Modifier.pressable(nav.recovery, "Explain recovery"), size = 232.dp)
+                Spacer(Modifier.height(Space.s))
+                Text(when (val r = f.recovery) {
+                    is RecoveryResult.Score -> Recovery.band(r.value).replaceFirstChar(Char::uppercase)
+                    is RecoveryResult.Building -> "Learning your baseline"
+                }, style = KineticType.bodyStrong, color = c.text)
+                if ((f.recovery as? RecoveryResult.Score)?.lowConfidence == true) Text("Fewer inputs than usual today", style = KineticType.micro, color = c.warn)
+            }
+            Spacer(Modifier.height(Space.xl))
+
+            // Key stats
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(2)) {
                 val hrv = f.tiles.first { it.def.key == "hrv" }
-                Kv("HRV", hrv.today?.let { "${fmt(it, 0)} ms" }, c.recovery, "not published yet") { nav.metric("hrv") }
+                val rhr = f.tiles.first { it.def.key == "rhr" }
+                Stat("Sleep", f.sleep?.asleepMin?.let(::hmShort), c.sleep, Modifier.weight(1f)) { nav.sleep() }
+                Stat("HRV", hrv.today?.let { "${fmt(it, 0)} ms" }, c.recovery, Modifier.weight(1f)) { nav.metric("hrv") }
+                Stat("Resting", rhr.today?.let { "${fmt(it, 0)} bpm" }, c.heart, Modifier.weight(1f)) { nav.metric("rhr") }
             }
-        }
-        Spacer(Modifier.height(Space.m))
-        // Brief: facts only
-        Panel {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                f.brief.forEach { Text(it, style = KineticType.body, color = c.text) }
+            Spacer(Modifier.height(Space.m))
+
+            // Brief
+            Card(Modifier.fillMaxWidth().reveal(3)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    f.brief.forEach { Text(it, style = KineticType.body, color = c.text) }
+                    f.sleepDebtMin?.takeIf { it > 0 }?.let { Text("Sleep debt this week: ${hm(it)}", style = KineticType.label, color = c.textDim) }
+                }
             }
-        }
-        Spacer(Modifier.height(Space.l))
-        // Tactile actions (direction A)
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-            TactileButton("+ Log", nav.log, Modifier.weight(1.2f))
-            TactileGhost("Trace", nav.timeline, Modifier.weight(1f))
-            TactileGhost("Sync", nav.sync, Modifier.weight(1f))
-        }
-
-        // Trace (direction C)
-        SectionLabel("Trace · today", trailing = "00 → 24")
-        Spacer(Modifier.height(Space.s))
-        Column(Modifier.fillMaxWidth().clickable(onClickLabel = "Open timeline") { nav.timeline() }) {
-            DayTraceView(f.trace, u.hr, u.dayStartMs, u.nowMs)
-        }
-
-        // Vitals
-        SectionLabel("Vitals vs your 60-day baseline")
-        Spacer(Modifier.height(Space.s))
-        f.tiles.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.padding(bottom = Space.s)) {
-                row.forEach { VitalTile(it, Modifier.weight(1f)) { nav.metric(it.def.key) } }
-                if (row.size == 1) VitalTile(f.steps, Modifier.weight(1f)) { nav.metric("steps") }
+            Spacer(Modifier.height(Space.l))
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.m), modifier = Modifier.reveal(4)) {
+                PrimaryButton("Log something", nav.log, Modifier.weight(1.4f))
+                SecondaryButton("Sync", nav.sync, Modifier.weight(1f))
             }
-        }
-        if (f.tiles.size % 2 == 0) VitalTile(f.steps, Modifier.fillMaxWidth()) { nav.metric("steps") }
 
-        Spacer(Modifier.height(Space.l))
-        Text("Recovery v${Recovery.VERSION} · Baseline v${Baseline.VERSION} · How is this calculated? ›", style = KineticType.micro, color = c.textDim,
-            modifier = Modifier.clickable { nav.recovery() }.padding(vertical = Space.s))
-        Spacer(Modifier.height(Space.xxl))
+            // Your day
+            SectionLabel("Your day", Modifier.reveal(5), trailing = "Open timeline ›")
+            Card(Modifier.fillMaxWidth().reveal(5), onClick = nav.timeline, label = "Open timeline") {
+                Column { DayTraceView(f.trace, u.hr, u.dayStartMs, u.nowMs) }
+            }
+
+            // Vitals
+            SectionLabel("Vitals", Modifier.reveal(6), trailing = "vs your last 60 days")
+            val tiles = f.tiles + f.steps
+            tiles.chunked(2).forEachIndexed { i, row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.padding(bottom = Space.s).reveal(7 + i)) {
+                    row.forEach { VitalTile(it, Modifier.weight(1f)) { nav.metric(it.def.key) } }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+
+            Text("How recovery is calculated ›", style = KineticType.label, color = c.textDim,
+                modifier = Modifier.padding(vertical = Space.l).pressable(nav.recovery, "How recovery is calculated"))
+            Spacer(Modifier.height(96.dp)) // room for the floating nav bar
+        }
+    }
+}
+
+private fun hmShort(min: Int) = "${min / 60}h ${"%02d".format(min % 60)}m"
+
+@Composable
+private fun Stat(label: String, value: String?, color: Color, modifier: Modifier, onClick: () -> Unit) {
+    val c = Kinetic.colors
+    Card(modifier, onClick = onClick, label = "Open $label", padding = Space.m, shape = Radius.tile) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(6.dp).clip(Radius.pill).background(color))
+                Text("  $label", style = KineticType.micro, color = c.textDim)
+            }
+            Spacer(Modifier.height(Space.xs))
+            Text(value ?: "—", style = KineticType.headline.copy(fontFeatureSettings = "tnum"), color = if (value == null) c.textFaint else c.text, maxLines = 1)
+        }
     }
 }
 
 @Composable
-fun RecoveryGauge(r: RecoveryResult, modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 156.dp) {
+fun RecoveryGauge(r: RecoveryResult, modifier: Modifier = Modifier, size: Dp = 180.dp) {
     val c = Kinetic.colors
     val desc = when (r) { is RecoveryResult.Score -> "Recovery ${r.value} of 100, ${Recovery.band(r.value)}"; is RecoveryResult.Building -> "Recovery not available yet, baseline building" }
     Box(modifier.size(size).semantics(mergeDescendants = true) { contentDescription = desc }, contentAlignment = Alignment.Center) {
-        ArcGauge((r as? RecoveryResult.Score)?.value, c.recovery, Modifier.size(size))
+        ArcGauge((r as? RecoveryResult.Score)?.value, c.recovery, Modifier.size(size), colorEnd = c.recoveryDeep, stroke = (size.value / 18).dp)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             when (r) {
                 is RecoveryResult.Score -> {
-                    Text("${r.value}", style = KineticType.hero.copy(fontSize = KineticType.hero.fontSize * 1.15f), color = c.text)
-                    Text("RECOVERY", style = KineticType.label, color = c.recovery)
-                    if (r.lowConfidence) Text("low confidence", style = KineticType.micro, color = c.warn)
+                    AnimatedNumber(r.value, KineticType.display.copy(fontSize = KineticType.display.fontSize * (size.value / 232f)), c.text)
+                    Text("Recovery", style = KineticType.label, color = c.textDim)
                 }
                 is RecoveryResult.Building -> {
-                    Text("—", style = KineticType.hero, color = c.textFaint)
-                    Text("BASELINE", style = KineticType.label, color = c.textDim)
-                    Text("${r.progress.values.maxOrNull() ?: 0}/${Baseline.MIN_N} nights", style = KineticType.micro, color = c.textDim)
+                    Text("${r.progress.values.maxOrNull() ?: 0}/${Baseline.MIN_N}", style = KineticType.hero, color = c.text)
+                    Text("nights learned", style = KineticType.label, color = c.textDim)
                 }
             }
         }
@@ -190,68 +242,66 @@ fun RecoveryGauge(r: RecoveryResult, modifier: Modifier = Modifier, size: androi
 }
 
 @Composable
-private fun Kv(k: String, v: String?, color: Color, missing: String, onClick: () -> Unit) {
-    val c = Kinetic.colors
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Text(k, style = KineticType.label, color = color)
-        if (v != null) Text(v, style = KineticType.figureLarge.copy(fontSize = KineticType.figureLarge.fontSize * 0.8f), color = c.text)
-        else Text("— $missing", style = KineticType.figure, color = c.textFaint)
-    }
-}
-
-@Composable
-fun DayTraceView(spans: List<TraceSpan>, hr: List<Pair<Long, Double>>, dayStartMs: Long, nowMs: Long?, laneHeight: androidx.compose.ui.unit.Dp = 18.dp) {
+fun DayTraceView(spans: List<TraceSpan>, hr: List<Pair<Long, Double>>, dayStartMs: Long, nowMs: Long?, laneHeight: Dp = 20.dp) {
     val c = Kinetic.colors
     val end = dayStartMs + 86_400_000L
-    Row(Modifier.fillMaxWidth().padding(start = 64.dp)) {
-        listOf("00", "06", "12", "18", "24").forEachIndexed { i, t ->
-            Text(t, style = KineticType.micro, color = c.textFaint, modifier = if (i < 4) Modifier.weight(1f) else Modifier)
-        }
-    }
     val lanes = spans.groupBy { it.lane }
-    if (lanes.isEmpty()) Text("No sessions recorded today yet.", style = KineticType.figure, color = c.textFaint, modifier = Modifier.padding(vertical = Space.s))
+    if (lanes.isEmpty()) Text("No sessions recorded yet today.", style = KineticType.label, color = c.textFaint, modifier = Modifier.padding(bottom = Space.s))
     Lane.entries.filter { it in lanes }.forEach { lane ->
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-            Text(lane.name.lowercase(), style = KineticType.micro, color = c.textDim, modifier = Modifier.width(64.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+            Text(laneName(lane), style = KineticType.micro, color = c.textDim, modifier = Modifier.width(64.dp))
             TraceLane(lanes.getValue(lane).map { LaneSpan(it.startMs, it.endMs, c.of(lane), hollow = it.auto && lane == Lane.RIDE) }, dayStartMs, end, nowMs, Modifier.weight(1f).height(laneHeight))
         }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-        Text("hr", style = KineticType.micro, color = c.textDim, modifier = Modifier.width(64.dp))
-        if (hr.isEmpty()) Text("no heart-rate samples (missing, not zero)", style = KineticType.micro, color = c.textFaint)
-        else HrStrip(hr, dayStartMs, end, c.bad.copy(alpha = 0.85f), Modifier.weight(1f).height(laneHeight * 2.4f))
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+        Text("Heart", style = KineticType.micro, color = c.textDim, modifier = Modifier.width(64.dp))
+        if (hr.isEmpty()) Text("No heart-rate data yet", style = KineticType.micro, color = c.textFaint)
+        else HrStrip(hr, dayStartMs, end, c.heart, Modifier.weight(1f).height(laneHeight * 2.6f), nowMs = nowMs)
     }
-    if (spans.isNotEmpty()) {
-        Spacer(Modifier.height(Space.xs))
-        Text(spans.filter { it.lane != Lane.SLEEP }.joinToString("   ") { (if (it.auto) "◌ " else "● ") + it.label + " " + hm(it.minutes) }.ifEmpty { "◌ auto-detected  ● logged" },
-            style = KineticType.micro, color = c.textDim)
+    Row(Modifier.fillMaxWidth().padding(start = 64.dp, top = 6.dp)) {
+        listOf("12 am", "6 am", "12 pm", "6 pm").forEach { Text(it, style = KineticType.micro, color = c.textFaint, modifier = Modifier.weight(1f)) }
+    }
+    val named = spans.filter { it.lane != Lane.SLEEP }
+    if (named.isNotEmpty()) {
+        Spacer(Modifier.height(Space.m))
+        named.forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 3.dp)) {
+                Box(Modifier.size(8.dp).clip(Radius.pill).background(c.of(s.lane)))
+                Text("  ${s.label}", style = KineticType.label, color = c.text, modifier = Modifier.weight(1f))
+                Text((if (s.auto) "Auto · " else "") + hm(s.minutes), style = KineticType.micro, color = c.textDim)
+            }
+        }
     }
 }
 
 @Composable
 private fun VitalTile(t: Tile, modifier: Modifier, onClick: () -> Unit) {
     val c = Kinetic.colors
-    val col = c.of(t.def.signal)
+    val col = c.of(t.def.signal).let { if (t.def.key == "rhr") c.heart else it }
     val b = t.baseline
-    Column(modifier.background(c.surface).clickable(onClickLabel = "Open ${t.def.label}", onClick = onClick).padding(Space.m)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(t.def.label.uppercase(), style = KineticType.label, color = c.textDim, modifier = Modifier.weight(1f))
-            when {
-                t.def.key == "steps" -> {}
-                b == null || !b.ready -> Text("BASELINE ${b?.n ?: 0}/${Baseline.MIN_N}", style = KineticType.micro, color = c.warn)
-            }
+    Card(modifier, onClick = onClick, label = "Open ${t.def.label}", padding = Space.m, shape = Radius.tile) {
+        Column {
+            Text(t.def.label, style = KineticType.label, color = c.textDim)
+            Spacer(Modifier.height(Space.xs))
+            Figure(fmt(t.today, t.def.decimals)?.let { if (t.def.key == "steps") "%,d".format(t.today!!.toLong()) else it }, t.def.unit,
+                missingReason = if (t.def.key == "steps") "No steps yet" else "Not available yet")
+            Sparkline(t.spark, col, Modifier.fillMaxWidth().height(34.dp).padding(vertical = 6.dp))
+            val d = t.delta
+            Text(
+                when {
+                    d != null -> "${fmtDelta(d, t.def.decimals)} ${t.def.unit} vs usual"
+                    t.def.key != "steps" && (b == null || !b.ready) -> "Learning · ${b?.n ?: 0}/${Baseline.MIN_N} days"
+                    else -> "Last 14 days"
+                },
+                style = KineticType.micro,
+                color = when { d == null || t.def.direction == 0 -> c.textDim; d * t.def.direction >= 0 -> c.ok; else -> c.bad },
+            )
         }
-        Figure(fmt(t.today, t.def.decimals)?.let { if (t.def.key == "steps") "%,d".format(t.today!!.toLong()) else it }, t.def.unit,
-            missingReason = if (t.def.key == "steps") "no step records today" else "not published yet")
-        Sparkline(t.spark, col, Modifier.fillMaxWidth().height(24.dp).padding(vertical = 3.dp))
-        val d = t.delta
-        Text(if (d != null) "${fmtDelta(d, t.def.decimals)} ${t.def.unit} vs median" else "14 days", style = KineticType.micro,
-            color = when { d == null || t.def.direction == 0 -> c.textDim; d * t.def.direction >= 0 -> c.ok; else -> c.bad })
     }
 }
 
 fun syncAge(ms: Long?, now: Long): String {
-    if (ms == null) return "never synced"
+    if (ms == null) return "not synced yet"
     val m = (now - ms) / 60_000
-    return when { m < 1 -> "synced now"; m < 60 -> "synced ${m} m ago"; m < 48 * 60 -> "synced ${m / 60} h ago"; else -> "synced ${m / 1440} d ago" }
+    return when { m < 1 -> "synced just now"; m < 60 -> "synced $m min ago"; m < 48 * 60 -> "synced ${m / 60} h ago"; else -> "synced ${m / 1440} d ago" }
 }
