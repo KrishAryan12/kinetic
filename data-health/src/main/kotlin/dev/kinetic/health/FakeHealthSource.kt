@@ -163,16 +163,38 @@ class FakeHealthSource(
                 put("dataSource", bandSource)
                 put("sleep", buildJsonObject {
                     put("interval", interval(a, b)); put("type", "STAGES")
+                    // Shape verified against a live payload (Phase 0): stages[] + summary with string minutes.
+                    val r = rnd(dayIndex(d) * 29)
+                    val mins = mutableMapOf("AWAKE" to 0L, "LIGHT" to 0L, "DEEP" to 0L, "REM" to 0L)
+                    val counts = mutableMapOf("AWAKE" to 0, "LIGHT" to 0, "DEEP" to 0, "REM" to 0)
                     put("stages", buildJsonArray {
                         var t = a; var i = 0
+                        // ~90 min cycles: deep early in the night, REM later, brief awakenings.
                         while (t.isBefore(b)) {
-                            val len = listOf(25L, 20L, 30L, 15L)[i % 4]
-                            val e = minOf(t.plusMinutes(len), b, compareBy { it })
-                            add(buildJsonObject { put("startTime", iso(t)); put("startUtcOffset", offset); put("endTime", iso(e)); put("endUtcOffset", offset); put("type", listOf("LIGHT", "DEEP", "REM", "AWAKE")[i % 4]) })
+                            val cycle = i / 4
+                            val (type, len) = when (i % 4) {
+                                0 -> "LIGHT" to 20L + r.nextLong(0, 25)
+                                1 -> "DEEP" to (if (cycle < 2) 30L else 8L) + r.nextLong(0, 12)
+                                2 -> "LIGHT" to 15L + r.nextLong(0, 20)
+                                else -> (if (r.nextInt(5) == 0) "AWAKE" else "REM") to (if (cycle < 2) 8L else 22L) + r.nextLong(0, 10)
+                            }
+                            val e = if (t.plusMinutes(len).isAfter(b)) b else t.plusMinutes(len)
+                            add(buildJsonObject { put("startTime", iso(t)); put("startUtcOffset", offset); put("endTime", iso(e)); put("endUtcOffset", offset); put("type", type) })
+                            mins[type] = mins.getValue(type) + java.time.Duration.between(t, e).toMinutes(); counts[type] = counts.getValue(type) + 1
                             t = e; i++
                         }
                     })
-                    put("metadata", buildJsonObject { put("mainSleep", true); put("processed", true) })
+                    val total = java.time.Duration.between(a, b).toMinutes()
+                    put("summary", buildJsonObject {
+                        put("minutesInSleepPeriod", total.toString()); put("minutesAfterWakeUp", "0"); put("minutesToFallAsleep", "0")
+                        put("minutesAsleep", (total - mins.getValue("AWAKE")).toString()); put("minutesAwake", mins.getValue("AWAKE").toString())
+                        put("stagesSummary", buildJsonArray {
+                            listOf("AWAKE", "LIGHT", "DEEP", "REM").forEach { s ->
+                                add(buildJsonObject { put("type", s); put("minutes", mins.getValue(s).toString()); put("count", counts.getValue(s).toString()) })
+                            }
+                        })
+                    })
+                    put("metadata", buildJsonObject { put("stagesStatus", "SUCCEEDED"); put("mainSleep", true); put("processed", true) })
                     put("updateTime", iso(b.plusMinutes(10)))
                 })
             })
