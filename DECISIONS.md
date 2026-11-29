@@ -14,3 +14,15 @@
 | 2026-11-29 | Toolchain: AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21, compileSdk 37.2, minSdk 31 | Latest stable; androidx 1.19/Compose BOM 2026.11 require compileSdk 37.1+ |
 | 2026-11-29 | Records written by Kinetic identified via `dataSourceFamily=self-sources` | Documented in list(); basis for loop prevention |
 | 2026-11-29 | Cloud project `kinetic-personal`: audience **External**, status Testing, 1 test user, 7 googlehealth scopes, Android client for `dev.kinetic.probe` (debug SHA-1) | Console offered only Internal/External; no "Personal" option. Internal needs a Workspace org |
+| 2026-11-29 | **No backend.** Phone-only storage with tiered retention: full-resolution detail for a recent window, per-minute/daily aggregates beyond it, older detail re-fetched from Google Health on demand. Encrypted backup to user's Drive appDataFolder deferred to Phase 8 | User chose option 1; Google Health is the system of record; est. 60–100 MB/year on device |
+| 2026-11-29 | Raw API payloads kept only for a short window (debug/reprocessing), never forever | 7 days of steps = 7 MB raw JSON vs ~0.4 MB normalised |
+| 2026-11-29 | Sync engine learns and persists the working filter field per data type | Live API filter grammar differs from docs examples (camelCase rejected; exercise needs `civil_start_time`) |
+| 2026-11-30 | Phase 1 module split: core-model, analytics (pure JVM), data-health, data-local, designsystem, feature-system, app | Deterministic code testable without Android; matches brief §3.4 |
+| 2026-11-30 | SQLCipher passphrase: 32 random bytes, AES-256-GCM wrapped by Android Keystore key, stored in `noBackupFilesDir`. Key loss → cache rebuilt from Google Health | Brief §3.3; Google Health is the system of record |
+| 2026-11-30 | Fake-data mode uses a separate database file (`kinetic-fake.db`) and a banner | Generated data can never mix with real data |
+| 2026-11-30 | Remote session deletions are tombstoned (`deleted=1`), not removed; re-appearing sessions revive | Auditable history; idempotent |
+| 2026-11-30 | Android backup and device transfer disabled for all app data | Health data stays on the phone |
+| 2026-11-30 | Sync: periodic 1 h (network + battery not low) plus on app open; consent UI only shown while the app is open | Least privilege, permission at first use |
+| 2026-11-30 | Testing-mode sign-in expiry shown as an estimate (last consent + 7 d) | Google does not expose the grant expiry to the app |
+| 2026-11-30 | App package `dev.kinetic.app`; needs its own Android OAuth client (same debug SHA-1 as the probe) | Package name is part of the Android client identity |
+
