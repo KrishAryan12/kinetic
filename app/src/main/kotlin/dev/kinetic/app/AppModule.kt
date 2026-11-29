@@ -1,0 +1,32 @@
+package dev.kinetic.app
+
+import android.content.Context
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import dev.kinetic.feature.system.SystemActions
+import dev.kinetic.health.AuthManager
+import dev.kinetic.local.DatabaseHolder
+import dev.kinetic.local.Settings
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+object AppModule {
+    @Provides @Singleton fun auth(@ApplicationContext c: Context) = AuthManager(c)
+    @Provides @Singleton fun settings(@ApplicationContext c: Context) = Settings(c)
+    @Provides @Singleton fun holder(@ApplicationContext c: Context) = DatabaseHolder(c)
+    @Provides @Singleton fun http(): OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class ActionsModule {
+    @Binds abstract fun actions(impl: WorkSystemActions): SystemActions
+}
