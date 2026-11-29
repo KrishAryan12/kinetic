@@ -33,4 +33,8 @@
 | 2026-11-30 | Sleep minutes come from Google's `summary.minutesAsleep` (verified live), falling back to the stage sum | Matches what Google Health shows; source shown on screen |
 | 2026-11-30 | Metrics are computed on read from stored raw series, not persisted | Formula version changes recompute history automatically |
 | 2026-11-30 | The encrypted store is opened at app start for the current mode | Fixes Today waiting forever until System had been visited |
+| 2026-11-30 | Design system v2 "Soft" replaces v1 (user: v1 felt nerdy/sharp, animations buggy) | Premium, calm look: Google Sans Flex from the device, rounded tonal cards, spring physics; see DESIGN.md |
+| 2026-11-30 | Use the device font `google-sans-flex` via DeviceFontFamilyName, not a bundled or downloaded font | No licence or download question, no network; platform sans fallback |
+| 2026-11-30 | Chart gestures: one handler; horizontal = scrub, two fingers = zoom, vertical left to the page | v1 consumed vertical drags and fought the page scroll |
+| 2026-11-30 | Press feedback is graphicsLayer scale only (no offsets or padding animation) | v1's slab offset changed layout during the animation, which read as jank |
 

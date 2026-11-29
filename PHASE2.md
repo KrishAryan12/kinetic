@@ -1,7 +1,7 @@
 # Phase 2: design system, Today, Timeline, metric detail, sleep
 
 ## Built
-- **Design system v1** (see DESIGN.md): direction C "Trace" with A's tactile slab buttons.
+- **Design system v2 "Soft"** (see DESIGN.md). It replaced v1 (Trace + Slab) after your feedback; the Trace layout and the tactile primary button remain, refined.
 - **Today:**
   - Header with the date and sync age, or a FAKE DATA chip in fake mode.
   - Recovery gauge (v1, see METRICS.md). Until there is enough data it shows a dashed arc and "baseline n/14".
