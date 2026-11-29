@@ -1,0 +1,7 @@
+# Assumptions (to verify in Phase 0)
+
+- A secret-less Android/installed OAuth client works with `googlehealth.*` scopes (docs only show a Web Server client).
+- Fitbit Air broadcasts BLE Heart Rate Service 0x180D when "Share heart rate" is on.
+- Gemini Nano Prompt API with image input is available on Pixel 10.
+- `steps` supports list/rollUp under activity_and_fitness.readonly (row not verified).
+- Testing-mode refresh tokens expire after 7 days (documented); "Personal" audience availability unknown.
