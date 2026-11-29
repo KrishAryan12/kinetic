@@ -10,3 +10,6 @@
 | 2026-11-29 | Food DB not served from Vercel; IFCT user-imported | Hosting is still redistribution; lookups would leave the phone |
 | 2026-11-29 | No badminton scoring; format tag + HR metrics | User: "not a badminton scoring app" |
 | 2026-11-29 | Add opt-in on-device location trail ("Places & movement") in Phase 5 | User request; tiles opt-in via MapLibre |
+| 2026-11-29 | Phase 0 probe is a standalone Gradle project in `spike/` (no Hilt/Room) | Throwaway measurement tool; real modules start in Phase 1 |
+| 2026-11-29 | Toolchain: AGP 9.5.3, Gradle 9.9.3, Kotlin 2.4.21, compileSdk 37.2, minSdk 31 | Latest stable; androidx 1.19/Compose BOM 2026.11 require compileSdk 37.1+ |
+| 2026-11-29 | Records written by Kinetic identified via `dataSourceFamily=self-sources` | Documented in list(); basis for loop prevention |
