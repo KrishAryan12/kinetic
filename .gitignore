@@ -10,3 +10,7 @@ client_secret*.json
 .DS_Store
 captures/
 probe-output/
+/.gradle/
+/build/
+*/build/
+.kotlin/
