@@ -29,7 +29,13 @@ import dev.kinetic.designsystem.Kinetic
 import dev.kinetic.designsystem.KineticTheme
 import dev.kinetic.designsystem.KineticType
 import dev.kinetic.feature.system.DataHealthRoute
-import dev.kinetic.feature.today.DirectionPicker
+import dev.kinetic.feature.today.MetricRoute
+import dev.kinetic.feature.today.RecoveryRoute
+import dev.kinetic.feature.today.SleepRoute
+import dev.kinetic.feature.today.TimelineRoute
+import dev.kinetic.feature.today.TodayNav
+import dev.kinetic.feature.today.TodayRoute
+import androidx.compose.ui.platform.LocalContext
 import dev.kinetic.health.AuthManager
 import dev.kinetic.health.AuthState
 import dev.kinetic.local.Settings
@@ -81,6 +87,13 @@ private fun Shell() {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val c = Kinetic.colors
+    val ctx = LocalContext.current
+    fun tab(route: String) = nav.navigate(route) { launchSingleTop = true; restoreState = true; popUpTo(Tab.TODAY.route) { saveState = true } }
+    val todayNav = TodayNav(
+        metric = { nav.navigate("metric/$it") }, sleep = { nav.navigate("sleep") }, recovery = { nav.navigate("recovery") },
+        timeline = { tab(Tab.TIMELINE.route) }, log = { tab(Tab.LOG.route) }, system = { tab(Tab.SYSTEM.route) },
+        sync = { SyncScheduler.syncNow(ctx, "manual") },
+    )
     Scaffold(
         containerColor = c.base,
         bottomBar = {
@@ -88,12 +101,7 @@ private fun Shell() {
                 Tab.entries.forEach { t ->
                     NavigationBarItem(
                         selected = entry?.destination?.route == t.route,
-                        onClick = {
-                            nav.navigate(t.route) {
-                                launchSingleTop = true; restoreState = true
-                                popUpTo(Tab.TODAY.route) { saveState = true }
-                            }
-                        },
+                        onClick = { tab(t.route) },
                         icon = { Text(t.glyph, style = KineticType.figure) },
                         label = { Text(t.label) },
                     )
@@ -103,10 +111,13 @@ private fun Shell() {
     ) { pad ->
         NavHost(nav, startDestination = Tab.TODAY.route, modifier = Modifier.padding(pad)) {
             composable(Tab.SYSTEM.route) { DataHealthRoute() }
-            composable(Tab.TODAY.route) { DirectionPicker() }
-            listOf(Tab.TIMELINE, Tab.EXPLORE, Tab.LOG).forEach { t ->
-                composable(t.route) { Placeholder("${t.label}: built in a later phase.\nPhase 1 is the data layer and the System tab.") }
-            }
+            composable(Tab.TODAY.route) { TodayRoute(todayNav) }
+            composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }) }
+            composable("metric/{key}") { MetricRoute(onBack = { nav.popBackStack() }) }
+            composable("sleep") { SleepRoute(onBack = { nav.popBackStack() }) }
+            composable("recovery") { RecoveryRoute(onBack = { nav.popBackStack() }) }
+            composable(Tab.EXPLORE.route) { Placeholder("Explore: the relations engine arrives in Phase 4.") }
+            composable(Tab.LOG.route) { Placeholder("Log: activities, manual entries and tags arrive in Phase 3.") }
         }
     }
 }

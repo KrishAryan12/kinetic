@@ -73,4 +73,27 @@ interface KineticDao {
 
     @Query("SELECT * FROM session WHERE type = :type AND deleted = 0 ORDER BY startMs DESC LIMIT :limit")
     fun observeSessions(type: String, limit: Int): Flow<List<SessionEntity>>
+
+    // ---- reads for Today / Timeline / detail (Phase 2) ----
+    @Query("SELECT * FROM session WHERE deleted = 0 AND endMs > :fromMs AND startMs < :toMs ORDER BY startMs")
+    fun observeSessionsOverlapping(fromMs: Long, toMs: Long): Flow<List<SessionEntity>>
+
+    @Query("SELECT * FROM session WHERE deleted = 0 AND type = :type AND endMs > :fromMs AND startMs < :toMs ORDER BY startMs")
+    fun observeSessionsOfType(type: String, fromMs: Long, toMs: Long): Flow<List<SessionEntity>>
+
+    @Query("SELECT * FROM daily WHERE type = :type AND epochDay BETWEEN :fromDay AND :toDay ORDER BY epochDay")
+    fun observeDaily(type: String, fromDay: Long, toDay: Long): Flow<List<DailyEntity>>
+
+    @Query("SELECT * FROM sample WHERE type = :type AND startMs >= :fromMs AND startMs < :toMs ORDER BY startMs")
+    fun observeSamples(type: String, fromMs: Long, toMs: Long): Flow<List<SampleEntity>>
+
+    @Query("SELECT * FROM minute_agg WHERE type = :type AND minuteStartMs >= :fromMs AND minuteStartMs < :toMs ORDER BY minuteStartMs")
+    fun observeAggs(type: String, fromMs: Long, toMs: Long): Flow<List<MinuteAggEntity>>
+
+    /** Per local day sums of an interval type (steps, distance), using each row's own UTC offset. */
+    @Query("SELECT (startMs / 1000 + offsetSec) / 86400 AS day, SUM(value) AS total FROM sample WHERE type = :type AND startMs >= :fromMs GROUP BY day ORDER BY day")
+    fun observeDailySums(type: String, fromMs: Long): Flow<List<DaySum>>
+
+    @Query("SELECT MAX(finishedMs) FROM sync_run")
+    fun observeLastSync(): Flow<Long?>
 }

@@ -105,3 +105,5 @@ data class SyncRunEntity(
 data class TypeStat(val type: String, val count: Int, val oldestMs: Long?, val newestMs: Long?)
 
 data class TypeDay(val type: String, val day: Long)
+
+data class DaySum(val day: Long, val total: Double)

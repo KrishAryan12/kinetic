@@ -21,6 +21,7 @@ object AppModule {
     @Provides @Singleton fun auth(@ApplicationContext c: Context) = AuthManager(c)
     @Provides @Singleton fun settings(@ApplicationContext c: Context) = Settings(c)
     @Provides @Singleton fun holder(@ApplicationContext c: Context) = DatabaseHolder(c)
+    @Provides @Singleton fun repo(h: DatabaseHolder) = dev.kinetic.local.HealthRepository(h)
     @Provides @Singleton fun http(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
 }
