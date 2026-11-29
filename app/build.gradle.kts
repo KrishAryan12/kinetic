@@ -29,6 +29,7 @@ dependencies {
     implementation(project(":designsystem"))
     implementation(project(":data-local"))
     implementation(project(":feature-system"))
+    implementation(project(":feature-today"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

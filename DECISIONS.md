@@ -25,4 +25,6 @@
 | 2026-11-30 | Sync: periodic 1 h (network + battery not low) plus on app open; consent UI only shown while the app is open | Least privilege, permission at first use |
 | 2026-11-30 | Testing-mode sign-in expiry shown as an estimate (last consent + 7 d) | Google does not expose the grant expiry to the app |
 | 2026-11-30 | App package `dev.kinetic.app`; needs its own Android OAuth client (same debug SHA-1 as the probe) | Package name is part of the Android client identity |
+| 2026-11-30 | Android OAuth client "Kinetic (debug)" created for `dev.kinetic.app` with the debug SHA-1 | Needed for sign-in in the real app; Google notes up to a few hours to take effect |
+| 2026-11-30 | Phase 2 step 1: three Today directions (A Slab, B Console, C Trace) built as real Compose screens on the Today tab, with SAMPLE data | Brief §6: user picks one before tokens are written |
 

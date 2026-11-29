@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "kinetic"
-include(":app", ":core-model", ":analytics", ":data-health", ":data-local", ":designsystem", ":feature-system")
+include(":app", ":core-model", ":analytics", ":data-health", ":data-local", ":designsystem", ":feature-system", ":feature-today")

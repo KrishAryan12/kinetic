@@ -29,6 +29,7 @@ import dev.kinetic.designsystem.Kinetic
 import dev.kinetic.designsystem.KineticTheme
 import dev.kinetic.designsystem.KineticType
 import dev.kinetic.feature.system.DataHealthRoute
+import dev.kinetic.feature.today.DirectionPicker
 import dev.kinetic.health.AuthManager
 import dev.kinetic.health.AuthState
 import dev.kinetic.local.Settings
@@ -90,7 +91,7 @@ private fun Shell() {
                         onClick = {
                             nav.navigate(t.route) {
                                 launchSingleTop = true; restoreState = true
-                                popUpTo(Tab.SYSTEM.route) { saveState = true }
+                                popUpTo(Tab.TODAY.route) { saveState = true }
                             }
                         },
                         icon = { Text(t.glyph, style = KineticType.figure) },
@@ -100,9 +101,10 @@ private fun Shell() {
             }
         },
     ) { pad ->
-        NavHost(nav, startDestination = Tab.SYSTEM.route, modifier = Modifier.padding(pad)) {
+        NavHost(nav, startDestination = Tab.TODAY.route, modifier = Modifier.padding(pad)) {
             composable(Tab.SYSTEM.route) { DataHealthRoute() }
-            listOf(Tab.TODAY, Tab.TIMELINE, Tab.EXPLORE, Tab.LOG).forEach { t ->
+            composable(Tab.TODAY.route) { DirectionPicker() }
+            listOf(Tab.TIMELINE, Tab.EXPLORE, Tab.LOG).forEach { t ->
                 composable(t.route) { Placeholder("${t.label}: built in a later phase.\nPhase 1 is the data layer and the System tab.") }
             }
         }
