@@ -52,7 +52,7 @@ version. When a version changes, history is recomputed. Results are computed on 
   - everything else → ACTIVITY
 - A session counts as "auto-detected" when its source recording method is not MANUAL.
 
-## ActivityMerge v1 (`analytics/Activities.kt`)
+## ActivityMerge v2 (`analytics/Activities.kt`)
 Combines band-detected exercise sessions, logs Kinetic wrote to Google Health, and local-only logs:
 1. A local log whose stored remote name matches a session is that session ("Logged by you").
 2. Otherwise, a local log merges with the session it overlaps most, when **overlap ≥ 50 % of the shorter one** and
@@ -61,7 +61,10 @@ Combines band-detected exercise sessions, logs Kinetic wrote to Google Health, a
    The merged entry takes **times and heart-rate figures from the band** and **type, effort and notes from you**.
 3. Your local notes can relabel a detected session or reject it ("not a ride"). Auto-detected rides stay
    "needs confirming" until you answer.
-Tested in `ActivitiesTest` (merge, thresholds, incompatible types, self-written records, greedy pairing, ride verdicts).
+0. (v2) Before matching, band sessions that overlap ≥ 50 % and share a category (or one is generic) are treated as one
+   session recorded twice, for example by band and phone. The longer one is kept, and a note on any copy (for
+   example "not a ride") applies to it. Kinetic's own written-back records are never folded.
+Tested in `ActivitiesTest` (duplicate recordings, merge, thresholds, incompatible types, self-written records, greedy pairing, ride verdicts).
 
 ## Activity load v1 (`ActivityLoad`)
 Edwards' summated heart-rate-zone method (Edwards, *The Heart Rate Monitor Book*, 1993), personalised:
@@ -73,6 +76,70 @@ Edwards' summated heart-rate-zone method (Edwards, *The Heart Rate Monitor Book*
 - No result when there are fewer than 2 readings, resting or max HR is unknown, or max is less than resting + 20 bpm.
 - The score describes effort. It isn't a medical measure, and it's only as good as your recorded max.
 
-## Planned (Phase 4)
-7:28-day load (from Activity load v1), sleep regularity and social jetlag, night HR dip, HR recovery, sedentary stress
-proxy, multi-vital drift flag, change points, weekday effects, personal records.
+## Relations engine v1 (`analytics/Explore.kt`, `Stats.kt`)
+Finds relationships between every pair of daily signals (up to 120 days):
+- **Day matrix.** One row per local day, built from these signals:
+  - Vitals: recovery, HRV, resting HR, breathing, temperature, SpO2.
+  - Sleep (assigned to the wake day): asleep, efficiency, deep, REM, awake, awakenings.
+  - Timing: bedtime, wake time, midpoint.
+  - Activity: steps, exercise minutes, TRIMP load, badminton minutes, ride minutes.
+  - Food and water: water, meals, kcal, last meal.
+  - One 0/1 column per tag, plus calendar features from Phase 5.
+
+  A signal needs at least 7 days with a value. Missing days stay missing.
+- **Pairs.** Every ordered pair is tested at lags 0-7 days, with these exceptions:
+  - Lag 0 isn't tested for a morning outcome against a same-day activity cause, because the order would be wrong.
+  - Pairs where one value is derived from the other are skipped (exercise minutes and load, bedtime and midpoint).
+  - Two parts of the same night aren't compared with each other at lag 0, since that is structure rather than a finding.
+- **Weekday adjustment.** Each value has its weekday mean subtracted before testing. The exception is when the
+  cause is mostly explained by weekday (R² > 0.6, such as badminton every Mon/Wed/Fri). Then the raw values are
+  used and the result is labelled "tied to weekday".
+- **Test.** Spearman rho on pairs present on both days, with n ≥ 14. The p-value comes from the t approximation,
+  t = rho·sqrt((n-2)/(1-rho²)), using the regularised incomplete beta.
+- **Multiple testing.** Benjamini-Hochberg q-values are computed across every pair and lag tested in one run.
+  - Clear when q < 0.05 and |rho| ≥ 0.3; solid when q < 0.01 and n ≥ 28; otherwise unclear.
+  - Strength: |rho| < 0.3 is weak, < 0.5 moderate, otherwise strong.
+- **Effect size.** The outcome is averaged on the cause's bottom third and top third of days (without vs with, for
+  tags). The sentence is templated from these numbers.
+- **Findings.** Clear, non-weak results, one per pair (the best lag), ranked by |rho|. Day-to-next-morning links
+  get a bonus. At most 2 findings per cause and 2 per outcome, and at most 8 in total.
+- Correlation isn't causation, and every screen says so.
+
+Tested in `ExploreTest`:
+- Ranks with ties, Spearman reference values, Student-t p vs tables, lgamma, BH reference q-values.
+- A planted lagged effect is found at the right lag; pure noise gives no findings.
+- Tag sentence, weekday adjustment, skipped pairs.
+
+On 120 days of fake data, `RepositoryFakeDataTest` finds the planted demo effects. Badminton the day before is
+followed by resting HR +2.5 bpm and HRV -5 ms the next morning. The run takes about 0.6 s on a laptop JVM.
+
+## Training load (`Load`)
+- **Banister TRIMP:** minutes × HRr × 0.64·e^(1.92·HRr), where HRr is the reserve fraction at average HR. Uses the
+  male coefficients because sex isn't asked (see ASSUMPTIONS).
+- **ACWR:** 7-day mean daily TRIMP ÷ 28-day mean. Needs 21 days; rest days count as 0.
+  - Bands: < 0.8 below usual, 0.8-1.3 in range, 1.3-1.5 high, > 1.5 well above.
+  - These bands are descriptive and make no injury claims.
+- **Session RPE (Foster 2001):** effort × minutes, shown on activity detail when you rate effort.
+
+## Derived signals (`analytics/Derived.kt`)
+- **Sleep Regularity Index (Phillips et al. 2017):** the chance of being in the same state (asleep or awake) at
+  the same minute 24 h apart, scaled to 0-100, over the last 14 days. Needs 5 day pairs.
+- **Social jetlag (Wittmann 2006):** |mean weekend sleep midpoint - mean weekday midpoint| over 4 weeks.
+- **Change points:** the split with the largest Welch t statistic. At least 10 days are required on each side,
+  with p < 0.001 and a shift ≥ 0.5 SD. Reported for resting HR, HRV, sleep, breathing, steps and bedtime.
+- **Periods:** the last 30 days vs the 30 before, with a Welch t-test. Coloured only when p < 0.05.
+- **Weekday profile:** the mean per weekday.
+- **Personal records:** best values per signal, needing 14 days of data.
+- **Drift flag v1:** fires when at least 3 vitals are each ≥ 1 SD from their 60-day baseline in the unfavourable
+  direction on the same day. It is a "worth noticing" flag, not a diagnosis.
+- **HR recovery:** the peak in the last 2 minutes of a session minus HR at +1 and +2 minutes.
+- **Cardiac drift:** the second half's average HR vs the first half's, in %.
+- **Night dip:** asleep vs awake average HR. The function exists but isn't shown yet.
+
+## Insights v1 (`analytics/Insights.kt`)
+Candidates in priority order: drift flag, change point in the last 21 days, load ratio outside 0.8-1.5, the top
+finding, and social jetlag of 60 min or more.
+- At most 3 a day. Muted types and dismissed ids are dropped first.
+- Each insight states what changed, by how much, compared with what, and the confidence.
+- All text is templated from numbers, and an empty list is a valid answer.
+- Tested in `InsightsTest`.

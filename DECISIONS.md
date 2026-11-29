@@ -46,4 +46,12 @@
 | 2026-11-30 | Logged + detected sessions merge at ≥ 50 % overlap, band times win | One session per real activity; the band measured the time and HR, you know the sport |
 | 2026-11-30 | Activity load = Edwards zones on personal HRR | Simple, published, explainable; uses your resting and recorded max HR |
 | 2026-11-30 | Database v2 via Room auto-migration (log, session_note, tag, tag_mark) | Additive change; tested by building a v1 file from the exported schema |
-
+| 2026-11-30 | Relations use Spearman + weekday adjustment + BH-FDR across every pair and lag | Robust to outliers and skew; handles weekly routines; hundreds of tests would otherwise produce false "insights" |
+| 2026-11-30 | Same-night sleep parts aren't correlated with each other | "More awake time means more awakenings" is arithmetic, not a finding; it flooded the list |
+| 2026-11-30 | Weekday-bound causes (R² > 0.6) are tested raw and labelled | Adjusting would erase a Mon/Wed/Fri badminton habit entirely |
+| 2026-11-30 | Explore computes on device, debounced 1.5 s, off the main thread | Health data never leaves the phone; ~0.6 s per run on a laptop JVM |
+| 2026-11-30 | Fake data plants two demo effects (badminton → next-morning RHR/HRV, late bed → later wake) | So Explore has something real to find in fake mode; documented so nobody mistakes it for science |
+| 2026-11-30 | ActivityMerge v2 folds duplicate recordings of one session | Likely cause of the ride that wouldn't leave the Timeline after "No": a second copy of the same ride |
+| 2026-11-30 | The installed build is a release build (R8, profile installer) signed with the debug key | Debug Compose is several times slower; same key keeps OAuth and in-place updates working |
+| 2026-11-30 | Entrance cascade capped at ~210 ms and not replayed on revisits | Felt sluggish; content should be there when you come back |
+| 2026-11-30 | Today recomputes when the date changes, not every minute | It rebuilt every query once a minute |
