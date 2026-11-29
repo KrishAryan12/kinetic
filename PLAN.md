@@ -30,7 +30,48 @@ page: re-verify against the REST reference in Phase 0.)
 This PC has **no JDK and no Android SDK**, so nothing can be built here yet.
 Install Android Studio (bundled JBR 21 plus SDK 36), or JDK 21 plus command-line tools, before Phase 1.
 
-## 3. Questions for you
+## 2b. Decisions after your answers (2026-11-29)
+
+**Sign-in (B1): Plan A on the phone, Plan B on Vercel only if A fails.**
+- **Plan A (no backend, no secret):** Android `AuthorizationClient.authorize()` (play-services-auth).
+  It needs an *Android* OAuth client (package name + SHA-1). The docs say: "in subsequent sessions, and as long as
+  the granted permissions are not removed by the user, call the same method to obtain an access token ... without
+  any user interaction." So there is no refresh token and nothing to leak. Phase 0 checks three things:
+  (1) `googlehealth.*` restricted scopes are accepted, (2) it works from a WorkManager job,
+  (3) what the 7-day Testing limit does to a grant made this way.
+- **Plan B (fallback):** add `requestOfflineAccess(webClientId)`. That gives a `serverAuthCode`, and a Vercel function
+  exchanges it using the Web client secret. The broker is **stateless**: it stores nothing and logs nothing, and
+  it only ever sees OAuth codes and tokens, never health data. Health API calls always go straight from the phone
+  to `health.googleapis.com`. The refresh token is kept on the phone and encrypted with Keystore. Google advises
+  keeping refresh tokens server-side, but that would mean a database on Vercel. For one user, an on-device
+  Keystore copy is the smaller risk. (Recorded in DECISIONS.md.)
+- Custom-URI and loopback redirects are blocked or deprecated for Android clients, so they are not options.
+
+**Food DB (Q4):** Vercel does not help. Serving IFCT from Vercel is still redistribution, and lookups would
+send meals off the phone. Plan: bundle only clearly-licensed data (verify licences in Phase 6: USDA FDC, Indian
+Nutrient Databank), offer IFCT as a user-imported file, and keep your own saved dishes. Open Food Facts stays opt-in.
+
+**Badminton:** no scores. Each session gets a format tag (1v1 / 2v1 / 2v2), partners/opponents, and RPE.
+Focus on HR metrics: zones, intensity over the hour, TRIMP, recovery. Rally estimate only if Phase 0 sampling allows it.
+
+**Motorcycling:** comes from Google Health auto-detection, and you confirm or reject it in Kinetic.
+Phase 0 records which exercise type and source fields it arrives with.
+
+**Calendar:** your Google Calendar via the on-device CalendarContract (no extra OAuth scope).
+
+**New feature 5.10 "Places & movement" (Strava-like day map). Opt-in, on-device:**
+- An all-day location trail from the fused location provider, plus Activity Recognition transitions
+  (still / walking / in vehicle / on bicycle). This needs `ACCESS_BACKGROUND_LOCATION`, asked only when switched on.
+- Visits and places are clustered on device. Spans go into the Timeline trace, so rides and walks get routes.
+- Exercise routes from Google Health via `googlehealth.location.readonly`, if you enable it.
+- Optional import of a Google Maps Timeline export file. Maps Timeline has no API and is stored on-device only.
+- Map tiles need the network. Use MapLibre (BSD) with a tile source you enable. Tile requests reveal the
+  approximate area being viewed, so this is opt-in, and an offline "trail only" view is the default.
+- Scheduled for Phase 5, with the calendar ("what was I up to all day").
+
+**Working defaults:** metric units, 24 h clock, home time zone Asia/Kolkata, repo private.
+
+## 3. Questions for you (original — answered above)
 
 1. **B1:** If no secret-less client works, which do you prefer: a secret in a personal-only build, a self-hosted token exchange, or stop?
 2. Accept the weekly re-login if Personal is not available?

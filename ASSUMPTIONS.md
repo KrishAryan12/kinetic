@@ -5,3 +5,5 @@
 - Gemini Nano Prompt API with image input is available on Pixel 10.
 - `steps` supports list/rollUp under activity_and_fitness.readonly (row not verified).
 - Testing-mode refresh tokens expire after 7 days (documented); "Personal" audience availability unknown.
+- AuthorizationClient accepts restricted googlehealth.* scopes and can be called from WorkManager without an Activity.
+- Motorcycling arrives from Google Health as an auto-detected exercise session (type name TBD).

@@ -5,3 +5,8 @@
 | 2026-11-29 | Plan before code; Phase 0 spike before architecture is final | PROMPT.md §10, OAuth flow uncertainty |
 | 2026-11-29 | Repo is private | Personal health project |
 | 2026-11-29 | Per-data-type method table in sync engine | Docs: methods differ (e.g. total-calories rollUp only, floors has no list) |
+| 2026-11-29 | Sign-in Plan A: Android AuthorizationClient (no secret, no backend). Plan B: stateless Vercel token broker | Docs: custom-URI/loopback blocked for Android; authorize() re-issues tokens silently |
+| 2026-11-29 | If Plan B: refresh token kept on device (Keystore), broker stores nothing | Avoid a server-side database holding health-data credentials; single user |
+| 2026-11-29 | Food DB not served from Vercel; IFCT user-imported | Hosting is still redistribution; lookups would leave the phone |
+| 2026-11-29 | No badminton scoring; format tag + HR metrics | User: "not a badminton scoring app" |
+| 2026-11-29 | Add opt-in on-device location trail ("Places & movement") in Phase 5 | User request; tiles opt-in via MapLibre |
