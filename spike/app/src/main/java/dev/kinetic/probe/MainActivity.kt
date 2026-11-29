@@ -69,7 +69,12 @@ private fun ProbeScreen(activity: ComponentActivity, outDir: File) {
     val scope = rememberCoroutineScope()
     val logs = remember { mutableStateListOf<String>() }
     val ts = DateTimeFormatter.ofPattern("HH:mm:ss")
-    val log: (String) -> Unit = { msg -> activity.runOnUiThread { logs.add(0, "${LocalTime.now().format(ts)}  $msg") } }
+    val logFile = File(outDir, "log.txt")
+    val log: (String) -> Unit = { msg ->
+        val line = "${LocalTime.now().format(ts)}  $msg"
+        synchronized(logFile) { runCatching { logFile.appendText(line + "\n") } }
+        activity.runOnUiThread { logs.add(0, line) }
+    }
 
     var token by remember { mutableStateOf<String?>(null) }
     var pendingScopes by remember { mutableStateOf(Auth.READ) }
