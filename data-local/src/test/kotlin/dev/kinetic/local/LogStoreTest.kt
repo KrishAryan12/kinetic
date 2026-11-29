@@ -52,10 +52,11 @@ class LogStoreTest {
         try {
             v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM sync_run").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
             v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM log").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
-            // Auto-migrations run v1 → v2 → v3 (calendar_rule) → v4 (meal_item, saved_dish, meal_photo).
+            // Auto-migrations run v1 → v2 → v3 (calendar_rule) → v4 (meal_item, saved_dish, meal_photo) → v5 (experiment).
             v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM calendar_rule").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
             v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM meal_item").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
-            assertEquals(4, v2.openHelper.readableDatabase.version)
+            v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM experiment").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+            assertEquals(5, v2.openHelper.readableDatabase.version)
         } finally { v2.close() }
     }
 

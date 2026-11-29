@@ -132,6 +132,13 @@ interface KineticDao {
     @Query("SELECT * FROM meal_photo") suspend fun mealPhotos(): List<MealPhotoEntity>
     @Query("DELETE FROM meal_photo WHERE logId = :logId") suspend fun deleteMealPhoto(logId: String)
 
+    @Upsert suspend fun upsertExperiment(e: ExperimentEntity)
+    @Query("DELETE FROM experiment WHERE id = :id") suspend fun deleteExperiment(id: String)
+    @Query("DELETE FROM experiment_day WHERE experimentId = :id") suspend fun deleteExperimentDays(id: String)
+    @Query("SELECT * FROM experiment ORDER BY startDay DESC") fun observeExperiments(): Flow<List<ExperimentEntity>>
+    @Upsert suspend fun upsertExperimentDay(e: ExperimentDayEntity)
+    @Query("SELECT * FROM experiment_day") fun observeExperimentDays(): Flow<List<ExperimentDayEntity>>
+
     @Upsert suspend fun upsertCalendarRule(e: CalendarRuleEntity)
     @Query("DELETE FROM calendar_rule WHERE titleKey = :key") suspend fun deleteCalendarRule(key: String)
     @Query("SELECT * FROM calendar_rule") fun observeCalendarRules(): Flow<List<CalendarRuleEntity>>

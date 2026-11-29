@@ -22,10 +22,11 @@ import javax.crypto.spec.GCMParameterSpec
         SyncStateEntity::class, RawPayloadEntity::class, SyncRunEntity::class,
         LogEntity::class, SessionNoteEntity::class, TagEntity::class, TagMarkEntity::class, CalendarRuleEntity::class,
         MealItemEntity::class, SavedDishEntity::class, MealPhotoEntity::class,
+        ExperimentEntity::class, ExperimentDayEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 abstract class KineticDatabase : RoomDatabase() {
     abstract fun dao(): KineticDao

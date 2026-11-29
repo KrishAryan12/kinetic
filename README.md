@@ -4,7 +4,7 @@ Personal Android app (Pixel 10 + Fitbit Air) that treats the body like a product
 telemetry, SLOs, incidents, postmortems and traces built on the Google Health API v4. All
 health data stays on the phone.
 
-**Status:** Phase 6 (food: photo → on-device Gemini Nano → editable confirmation with calorie ranges; barcode via Open Food Facts, opt-in; saved dishes; repeat yesterday) built. See [PHASE6.md](PHASE6.md), [PHASE5.md](PHASE5.md), [PHASE4.md](PHASE4.md).
+**Status:** Phase 7 (N-of-1 experiments, prior-load control, insight text guard) built. See [PHASE7.md](PHASE7.md), [PHASE6.md](PHASE6.md), [PHASE5.md](PHASE5.md), [PHASE4.md](PHASE4.md).
 Earlier: [PHASE1.md](PHASE1.md) (data layer, Data health).
 Phase 0 probe: `spike/`, [PHASE0.md](PHASE0.md). See [PLAN.md](PLAN.md) for blockers, questions,
 architecture, schema and screen map, and [PROMPT.md](PROMPT.md) for the full brief.

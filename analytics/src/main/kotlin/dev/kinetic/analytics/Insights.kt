@@ -49,7 +49,10 @@ object Explore {
         fun sdRecent(k: String) = m.col(k)?.takeLast(28)?.filterNotNull()?.takeIf { it.size >= 7 }?.let(Stats::sd)
         val drift = Drift.check(m, m.n - 1)
         val r = ExploreResult(m, rel, findings, Records.of(m), cps, periods, load, acwr, sri, Regularity.socialJetlag(mids), sdRecent("bedtime"), sdRecent("waketime"), drift, emptyList())
-        return r.copy(insights = insights(r, inputs.zone).filter { it.type !in muted && it.id !in dismissed }.take(3))
+        return r.copy(insights = insights(r, inputs.zone)
+            .filter { it.type !in muted && it.id !in dismissed }
+            .filter { InsightText.bannedIn(it.title + " " + it.body + " " + (it.action ?: "")) == null } // no wellness filler, ever
+            .take(3))
     }
 
     private fun day(d: Long) = LocalDate.ofEpochDay(d).let { "${it.dayOfMonth} ${it.month.name.lowercase().replaceFirstChar(Char::uppercase).take(3)}" }

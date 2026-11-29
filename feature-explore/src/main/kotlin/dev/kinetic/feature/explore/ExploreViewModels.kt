@@ -20,11 +20,19 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ExploreViewModel @Inject constructor(private val explore: ExploreRepository, private val settings: Settings) : ViewModel() {
+class ExploreViewModel @Inject constructor(private val explore: ExploreRepository, private val settings: Settings, private val exps: dev.kinetic.local.ExperimentRepository, private val repo: dev.kinetic.local.HealthRepository) : ViewModel() {
     val result: StateFlow<ExploreResult?> = explore.result
     val tab = MutableStateFlow(0)
     val outcome = MutableStateFlow("recovery")
     val trendKey = MutableStateFlow("rhr")
+
+    val experiments: StateFlow<List<dev.kinetic.local.ExperimentView>> = exps.experiments.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val today: Long get() = repo.today().toEpochDay()
+    fun startExperiment(title: String, behaviour: String, outcome: String, higher: Boolean, lag: Int, days: Int) =
+        viewModelScope.launch { exps.start(title, behaviour, outcome, higher, lag, days, days) }
+    fun answer(id: String, day: Long, done: Boolean) = viewModelScope.launch { exps.answer(id, day, done) }
+    fun stopExperiment(id: String) = viewModelScope.launch { exps.stop(id) }
+    fun deleteExperiment(id: String) = viewModelScope.launch { exps.delete(id) }
 
     fun dismiss(id: String) = viewModelScope.launch { settings.dismiss(id) }
     fun mute(t: InsightType) = viewModelScope.launch { settings.mute(t.name, true) }
@@ -36,6 +44,7 @@ data class RelationUi(
     val lagRhos: List<Double?>,
     val points: List<Pair<Double, Double>>,
     val testedPairs: Int,
+    val priorLoad: Pair<Double, Int>? = null,
 )
 
 @HiltViewModel
@@ -54,6 +63,7 @@ class RelationViewModel @Inject constructor(saved: SavedStateHandle, explore: Ex
         val raw = Relations.test(m, x, y, l, adjust = false)
         val xs = m.col(xKey)!!; val ys = m.col(yKey)!!
         val pts = (0 until m.n - l).mapNotNull { i -> xs[i]?.let { a -> ys[i + l]?.let { b -> a to b } } }
-        RelationUi(x, y, l, adj, raw, (0..7).map { Relations.test(m, x, y, it, adjust = true)?.rho }, pts, r.relations.size)
+        RelationUi(x, y, l, adj, raw, (0..7).map { Relations.test(m, x, y, it, adjust = true)?.rho }, pts, r.relations.size,
+            adj?.let { dev.kinetic.analytics.Partial.controlForPriorLoad(m, it) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

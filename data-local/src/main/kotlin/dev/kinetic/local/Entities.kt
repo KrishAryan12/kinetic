@@ -187,3 +187,15 @@ data class SavedDishEntity(
 @Entity(tableName = "meal_photo")
 data class MealPhotoEntity(@PrimaryKey val logId: String, val path: String, val takenMs: Long)
 
+/** An N-of-1 experiment you started. */
+@Entity(tableName = "experiment")
+data class ExperimentEntity(
+    @PrimaryKey val id: String, val title: String, val behaviour: String, val outcomeKey: String, val wantHigher: Boolean,
+    val startDay: Long, val baselineDays: Int, val interventionDays: Int, val lag: Int,
+    val createdMs: Long, val stoppedMs: Long? = null,
+)
+
+/** Your daily answer during an experiment's intervention block: did you do it? */
+@Entity(tableName = "experiment_day", primaryKeys = ["experimentId", "day"])
+data class ExperimentDayEntity(val experimentId: String, val day: Long, val done: Boolean, val atMs: Long)
+

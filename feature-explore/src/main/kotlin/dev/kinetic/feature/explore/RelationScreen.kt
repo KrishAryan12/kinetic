@@ -80,9 +80,17 @@ fun RelationRoute(onBack: () -> Unit, vm: RelationViewModel = hiltViewModel()) {
                     Line("p-value", "%.4f".format(r.p))
                     Line("q-value (false-discovery rate)", if (r.q < 1.0) "%.4f".format(r.q) else "not in the main run")
                     Line("Pairs tested together", "${u.testedPairs}")
+                    u.priorLoad?.let { (pr, n) -> Line("ρ controlling for prior-day load", "%.3f (%d days)".format(pr, n)) }
                     Line("Difference", (if (r.diff >= 0) "+" else "−") + u.y.fmt(abs(r.diff)))
                 }
             }
+        }
+        u.priorLoad?.let { (pr, _) ->
+            val r0 = u.rel?.rho ?: 0.0
+            val held = kotlin.math.abs(pr) >= 0.2 && kotlin.math.sign(pr) == kotlin.math.sign(r0)
+            Text(if (held) "It still holds after accounting for the previous day's training load (ρ ${"%.2f".format(pr)})."
+                else "Much of this disappears once the previous day's training load is accounted for (ρ ${"%.2f".format(pr)}), so load may be the real driver.",
+                style = KineticType.label, color = if (held) c.textDim else c.warn, modifier = Modifier.padding(top = Space.m))
         }
         SectionLabel("How this is calculated")
         Card(Modifier.fillMaxWidth()) {

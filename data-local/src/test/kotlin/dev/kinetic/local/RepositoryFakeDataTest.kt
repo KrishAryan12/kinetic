@@ -153,4 +153,23 @@ class RepositoryFakeDataTest {
         assertEquals(1, food.deleteAllPhotos())
         assertTrue(!photo.exists()); assertNotNull(logs.log(id).first())
     }
+
+    @Test fun experimentLifecycle() = runTest {
+        val (repo, _) = synced()
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val h = DatabaseHolder.forTest(db, ctx)
+        val ex = ExploreRepository(h, repo, Settings(ctx), scope = backgroundScope)
+        val exps = ExperimentRepository(h, repo, ex)
+        val today = repo.today().toEpochDay()
+        // Back-dated so both blocks fall inside the fake data: 14 baseline + 14 intervention ending yesterday.
+        val id = exps.start("Test", "Do it", "hrv", true, 1, 14, 14, startDay = today - 29)
+        (today - 15 until today - 1).forEach { exps.answer(id, it, it % 4 != 0L) }
+        val v = exps.experiments.first { l -> l.any { it.result.nBaseline > 0 } }.single()
+        println("experiment: ${v.result.verdict} ${v.result.sentence}")
+        assertEquals(dev.kinetic.analytics.ExpPhase.DONE, v.phaseToday)
+        assertTrue(v.result.nBaseline >= 5 && v.result.nIntervention >= 5)
+        assertNotNull(v.result.ciLow)
+        exps.delete(id)
+        assertTrue(exps.experiments.first().isEmpty())
+    }
 }

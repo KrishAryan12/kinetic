@@ -181,8 +181,9 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                 SecondaryButton("Sync", nav.sync, Modifier.weight(1f))
             }
 
-            // Plan (calendar)
+            // Plan (calendar) and any experiment waiting for today's answer
             PlanSection(u, nav)
+            ExperimentPrompt()
 
             // Your day
             SectionLabel("Your day", Modifier.reveal(5), trailing = "Open timeline ›")

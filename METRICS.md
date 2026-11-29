@@ -210,3 +210,33 @@ plus your corrections cover it until then. Tested in `CalendarTest`.
   so the next photo matches your dish.
 - Tested in `FoodTest`, `OpenFoodFactsTest` and `RepositoryFakeDataTest.foodMealsSavedDishesRepeatAndPhotos`.
 
+## N-of-1 experiments v1 (`analytics/Experiments.kt`)
+- **Design:** a baseline block (7, 14 or 21 days of living as usual), then an intervention block of the same
+  length. It starts tomorrow, so the decision to experiment doesn't colour the baseline.
+- **Pairing:** each day is paired with the outcome on the same day, or the next morning (lag 1) for morning
+  measures.
+- **Adherence:** you answer "did you do it?" each intervention day. Unanswered days count as not done.
+  Adherence = done ÷ intervention days so far.
+- **Comparison:** baseline days vs done intervention days.
+  - The difference has a 95 % Welch confidence interval. t critical is found by bisection on the Student-t
+    p-value; tested against tables.
+  - Clear when p < 0.05, there are at least 5 days on each side, and adherence ≥ 70 %. Below that adherence the
+    result is labelled "Too few days done".
+  - Verdicts: Still running / Not enough data / Too few days done / Clear improvement / Clear worsening / No clear
+    change.
+- Tested in `ExperimentsTest` and `RepositoryFakeDataTest.experimentLifecycle`.
+
+## Prior-load control (`Partial`)
+- For findings with a morning outcome, relationship detail also shows the partial Spearman correlation,
+  controlling for the previous day's training load:
+  r_xy·z = (r_xy − r_xz·r_yz) / √((1 − r_xz²)(1 − r_yz²)), on ranks.
+- If |partial ρ| < 0.2 or the sign flips, the screen says load may be the real driver.
+- Tested by removing a planted confounder.
+
+## Insight text guard (`InsightText`)
+- **Banned phrases:** praise filler and generic wellness advice ("great job", "stay hydrated", "listen to your
+  body", …). Any insight containing one is dropped.
+- **Rephrasing:** any rephrased text is used only if it keeps every number of the template and adds none.
+  Otherwise the plain template is shown.
+- Insights stay templated. On-device rephrasing is not switched on: the guard exists so it can be added safely.
+

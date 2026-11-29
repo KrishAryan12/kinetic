@@ -38,8 +38,9 @@ class ExploreRepository(
     private val repo: HealthRepository,
     private val settings: Settings,
     private val extras: ExtraFeatures = ExtraFeatures { _, _ -> flowOf(emptyList()) },
+    /** Where the shared analysis runs; tests pass their own scope so nothing outlives the test. */
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val dao = holder.db.filterNotNull().map { it.dao() }
 
     fun inputs(days: Int = DAYS): Flow<ExploreInputs> {

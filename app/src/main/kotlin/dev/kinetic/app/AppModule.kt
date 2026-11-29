@@ -23,6 +23,7 @@ object AppModule {
     @Provides @Singleton fun holder(@ApplicationContext c: Context) = DatabaseHolder(c)
     @Provides @Singleton fun repo(h: DatabaseHolder) = dev.kinetic.local.HealthRepository(h)
     @Provides @Singleton fun logs(h: DatabaseHolder) = dev.kinetic.local.LogRepository(h)
+    @Provides @Singleton fun experiments(h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, e: dev.kinetic.local.ExploreRepository) = dev.kinetic.local.ExperimentRepository(h, r, e)
     @Provides @Singleton fun food(@ApplicationContext c: Context, h: DatabaseHolder, logs: dev.kinetic.local.LogRepository) =
         dev.kinetic.local.FoodRepository(h, logs, java.io.File(c.filesDir, "meals"))
     @Provides @Singleton fun recognizer(): dev.kinetic.food.FoodRecognizer = dev.kinetic.food.NanoFoodRecognizer()

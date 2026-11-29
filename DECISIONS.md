@@ -70,3 +70,8 @@
 | 2026-11-30 | Barcode scanning via Google code scanner (Play services UI) | No camera permission needed in Kinetic |
 | 2026-11-30 | Meal photos copied into app-private storage; deletable per meal or all at once | "Photos stay in app storage, deletable" |
 | 2026-11-30 | Database v4: meal_item, saved_dish, meal_photo (auto-migration, tested from v1) | Additive |
+| 2026-11-30 | Experiments are baseline-then-intervention, starting tomorrow, with daily yes/no adherence | Simplest honest N-of-1 design; adherence makes "I mostly did it" visible |
+| 2026-11-30 | Results report the difference with a 95 % CI and need ≥ 70 % adherence and ≥ 5 days each side | Size and uncertainty matter more than a p-value; low adherence can't produce a "clear" verdict |
+| 2026-11-30 | Prior-day load is controlled via partial Spearman on relationship detail | PROMPT asks to control for prior load; doing it per finding keeps the main run fast |
+| 2026-11-30 | Insights stay templated; on-device rephrasing not enabled; number-preservation guard and banned list added | The templates are already plain; the guard makes later rephrasing safe |
+| 2026-11-30 | Database v5: experiment, experiment_day (auto-migration, tested from v1) | Additive |

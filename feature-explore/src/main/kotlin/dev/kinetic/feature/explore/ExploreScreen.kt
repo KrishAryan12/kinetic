@@ -80,7 +80,7 @@ fun ExploreRoute(nav: ExploreNav, vm: ExploreViewModel = hiltViewModel()) {
             Text(r?.let { "${it.matrix.n} days · ${it.matrix.features.size} signals · ${it.relations.size} relationships tested" } ?: "Analysing your data…",
                 style = KineticType.label, color = c.textDim, modifier = Modifier.reveal(0))
             Spacer(Modifier.height(Space.l))
-            Segmented(listOf("Insights", "Links", "Trends", "Records"), tab, { vm.tab.value = it }, Modifier.fillMaxWidth().reveal(1))
+            Segmented(listOf("Insights", "Links", "Trends", "Tests", "Records"), tab, { vm.tab.value = it }, Modifier.fillMaxWidth().reveal(1))
             val res = r
             if (res == null) {
                 Spacer(Modifier.height(Space.xxl))
@@ -89,6 +89,7 @@ fun ExploreRoute(nav: ExploreNav, vm: ExploreViewModel = hiltViewModel()) {
                 0 -> InsightsTab(res, nav, vm)
                 1 -> LinksTab(res, nav, vm)
                 2 -> TrendsTab(res, vm)
+                3 -> ExperimentsTab(res, vm)
                 else -> RecordsTab(res)
             }
             Spacer(Modifier.height(110.dp))
