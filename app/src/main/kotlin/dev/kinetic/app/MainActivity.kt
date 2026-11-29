@@ -20,6 +20,15 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var auth: AuthManager
     @Inject lateinit var settings: Settings
     private var launchedFor: Any? = null
+    /** Route requested by a shortcut or the Quick Settings tile; AppShell navigates there once. */
+    private val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    companion object {
+        const val EXTRA_ROUTE = "route"
+        private val allowed = Regex("^(live|food|data|calendar|editor[?]kind=ACTIVITY&type=[A-Z_]+)$")
+        /** Only known in-app routes are accepted from intents. */
+        fun safeRoute(r: String?): String? = r?.takeIf { allowed.matches(it) }
+    }
 
     private val consent = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
         auth.onConsentResult(res.data)
@@ -41,7 +50,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        setContent { KineticTheme { AppShell() } }
+        pendingRoute.value = safeRoute(intent?.getStringExtra(EXTRA_ROUTE))
+        setContent { KineticTheme { AppShell(pendingRoute) } }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        safeRoute(intent.getStringExtra(EXTRA_ROUTE))?.let { pendingRoute.value = it }
     }
 
     override fun onStart() {

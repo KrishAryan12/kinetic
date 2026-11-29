@@ -57,6 +57,7 @@ data class LogNav(
     val newMeal: () -> Unit,
     val editLog: (id: String) -> Unit,
     val openActivity: (key: String) -> Unit,
+    val live: () -> Unit = {},
 )
 
 @Composable
@@ -87,6 +88,8 @@ private fun LogScreen(u: LogUi, nav: LogNav, vm: LogViewModel) {
                 QuickTile("Meal", "Photo, barcode or type", c.food, Modifier.weight(1f)) { nav.newMeal() }
                 WaterTile(Modifier.weight(1f), vm::water)
             }
+            Spacer(Modifier.height(Space.s))
+            QuickTile("Live heart rate", "Stream from your band, with zones", c.bad, Modifier.fillMaxWidth().reveal(2)) { nav.live() }
 
             // Tags
             SectionLabel("Today's tags", Modifier.reveal(3), trailing = "Explore compares days with and without them")

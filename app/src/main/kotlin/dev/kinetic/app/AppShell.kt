@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,8 +72,12 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 }
 
 @Composable
-fun AppShell() {
+fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = kotlinx.coroutines.flow.MutableStateFlow(null)) {
     val nav = rememberNavController()
+    val requested by pendingRoute.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(requested) {
+        requested?.let { r -> runCatching { nav.navigate(r) }; pendingRoute.value = null }
+    }
     val entry by nav.currentBackStackEntryAsState()
     val c = Kinetic.colors
     val ctx = LocalContext.current
@@ -90,6 +95,7 @@ fun AppShell() {
         newMeal = { nav.navigate("food") },
         editLog = { id -> nav.navigate("editor?id=$id&kind=" + "ANY") },
         openActivity = openActivity,
+        live = { nav.navigate("live") },
     )
     val exploreNav = ExploreNav(relation = { x, y, lag -> nav.navigate("relation/${android.net.Uri.encode(x)}/${android.net.Uri.encode(y)}/$lag") })
     val route = entry?.destination?.route
@@ -109,6 +115,7 @@ fun AppShell() {
             composable(Tab.TODAY.route) { TodayRoute(todayNav) }
             composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
             composable(Tab.SYSTEM.route) { DataHealthRoute(onData = { nav.navigate("data") }) }
+            composable("live", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.log.LiveRoute(onBack = { nav.popBackStack() }) }
             composable("data", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
             composable(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
             composable("food", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }

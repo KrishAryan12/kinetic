@@ -19,6 +19,8 @@ dependencies {
     implementation(project(":analytics"))
     implementation(project(":feature-today"))
     implementation(project(":data-food"))
+    implementation(project(":data-ble"))
+    implementation(project(":data-health"))
     implementation(libs.play.code.scanner)
     implementation(libs.coroutines.play)
     implementation(libs.androidx.activity.compose)

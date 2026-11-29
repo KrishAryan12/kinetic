@@ -75,3 +75,10 @@
 | 2026-11-30 | Prior-day load is controlled via partial Spearman on relationship detail | PROMPT asks to control for prior load; doing it per finding keeps the main run fast |
 | 2026-11-30 | Insights stay templated; on-device rephrasing not enabled; number-preservation guard and banned list added | The templates are already plain; the guard makes later rephrasing safe |
 | 2026-11-30 | Database v5: experiment, experiment_day (auto-migration, tested from v1) | Additive |
+| 2026-11-30 | Live HR uses the standard BLE Heart Rate Service, only while the screen is open | No background service or extra permission; works with any HR strap if the band doesn't share |
+| 2026-11-30 | Live sessions are saved as activity logs with a summary note; raw beats aren't stored | Keeps the data model unchanged; the summary is what's useful afterwards |
+| 2026-11-30 | Export is a plain zip (CSV + JSON); backup is passphrase-encrypted | Export is for you to open elsewhere; backup is for keeping, so it is encrypted |
+| 2026-11-30 | The raw API page cache is excluded from export and backup | Megabytes per row, rebuilt by the next sync; every normalised record is included |
+| 2026-11-30 | Widget built with RemoteViews, not Glance | No new dependency for two numbers |
+| 2026-11-30 | Widget numbers cached in app-private preferences outside the encrypted database | The widget must draw without opening the database; only two numbers and a time |
+| 2026-11-30 | Shortcut and tile intents may only open an allow-listed set of routes | The activity is exported; arbitrary routes from intents aren't accepted |

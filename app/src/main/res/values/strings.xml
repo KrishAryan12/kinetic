@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">Kinetic</string>
+    <string name="widget_description">Recovery and last night\'s sleep</string>
+    <string name="sc_meal">Log a meal</string>
+    <string name="sc_badminton">Log badminton</string>
+    <string name="sc_live">Live heart rate</string>
+    <string name="tile_live">Live HR</string>
 </resources>

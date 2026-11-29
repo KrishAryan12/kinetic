@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
@@ -43,13 +44,20 @@ sealed interface TodayUi {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class TodayViewModel @Inject constructor(private val repo: HealthRepository, settings: Settings, private val cal: dev.kinetic.local.CalendarRepository) : ViewModel() {
+class TodayViewModel @Inject constructor(private val repo: HealthRepository, settings: Settings, private val cal: dev.kinetic.local.CalendarRepository, @dagger.hilt.android.qualifiers.ApplicationContext private val ctx: android.content.Context) : ViewModel() {
     private val minute = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000) } }
 
     val ui: StateFlow<TodayUi> = minute.map { repo.today() }.distinctUntilChanged().flatMapLatest { date -> build(date) }
         // Only the clock moves each minute; the queries above rebuild when the date changes.
         .combine(minute) { ui, t -> if (ui is TodayUi.Ready) ui.copy(nowMs = t) else ui }
         .combine(settings.fakeMode) { ui, fake -> if (ui is TodayUi.Ready) ui.copy(fake = fake) else if (ui is TodayUi.Empty) TodayUi.Empty(fake) else ui }
+        .onEach { u ->
+            // Keep the home-screen widget current; never from fake data.
+            if (u is TodayUi.Ready && !u.fake) runCatching {
+                dev.kinetic.local.WidgetCache.write(ctx, dev.kinetic.local.WidgetCache.Snapshot(
+                    (u.facts.recovery as? dev.kinetic.analytics.RecoveryResult.Score)?.value, u.facts.sleep?.asleepMin, System.currentTimeMillis()))
+            }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi.Loading)
 
     private fun build(date: LocalDate): Flow<TodayUi> {

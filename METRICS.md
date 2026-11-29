@@ -240,3 +240,26 @@ plus your corrections cover it until then. Tested in `CalendarTest`.
   Otherwise the plain template is shown.
 - Insights stay templated. On-device rephrasing is not switched on: the guard exists so it can be added safely.
 
+## Live session v1 (`analytics/Live.kt`, `data-ble/HrParser`)
+- **Zones:** heart-rate reserve (HR − rest) ÷ (max − rest), from synced baselines. Z1 < 60 %, Z2 60–70, Z3 70–80,
+  Z4 80–90, Z5 ≥ 90 %. No zones when the baselines are missing, or when max ≤ rest + 20.
+- **Time in zone:** each gap to the next reading counts toward the previous reading's zone, capped at 5 s.
+- **Heart Rate Measurement (0x2A37) parsing:** flags bit 0 = 16-bit HR, bits 1–2 = contact, bit 3 = energy,
+  bit 4 = RR in 1/1024 s. Readings outside 25–250 bpm are dropped.
+- **RMSSD:** pairs used only if both beats are 300–2000 ms apart and the jump is ≤ 20 %; at least 20 pairs.
+
+## Reports v1 (`analytics/Reports.kt`)
+- **Periods:** last full Mon–Sun week, and last calendar month.
+- **Comparison:** each signal's mean vs the previous equal-length period. A signal needs ≥ 3 days in the period;
+  the comparison needs ≥ 3 days before.
+- **Tone:** follows the signal's direction (for example, lower resting HR = better). Neutral signals are uncoloured.
+- **Highlights:** change points, records in the period, the biggest coloured changes, and (monthly) the strongest
+  finding.
+
+## Backup v1 (`data-local/Backup.kt`)
+- Every table except bookkeeping and the raw API page cache.
+- **Export:** zip of CSV (RFC 4180) plus kinetic.json, not encrypted.
+- **Backup:** "KNTB1" | iterations | salt(16) | nonce(12) | AES-256-GCM(JSON), key from PBKDF2-HMAC-SHA256
+  (310,000 iterations).
+- **Restore:** refuses backups from a newer database version. Older ones restore the matching columns.
+

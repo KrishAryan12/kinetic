@@ -18,3 +18,8 @@
 - 2026-11-29: No "Personal" audience exists in the console for this account; External + Testing chosen (7-day grant limit expected).
 - 2026-11-29: Console classifies all 7 googlehealth scopes as **restricted** (B3 confirmed).
 - 2026-11-29: Android OAuth client creation for these scopes is allowed and issues no secret. Whether sign-in succeeds is still untested.
+- The Fitbit Air may not advertise the standard BLE heart-rate service. Live works with any device that does, such as
+  a chest strap. Unverified on the Air.
+- The PDF summary uses the platform PdfDocument with system fonts: plain, not designed.
+- The widget refreshes when Today is open (at most every 30 minutes if nothing changed). After 18 hours without an
+  update it says "Open Kinetic to refresh".
