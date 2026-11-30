@@ -1,0 +1,15 @@
+*.bat text eol=crlf
+gradlew text eol=lf
+
+*.jar  binary
+*.png  binary
+*.jpg  binary
+*.webp binary
+*.mp4  binary
+*.mp3  binary
+*.ogg  binary
+
+# Keep the repo's language stats about the app, not the film tooling or docs.
+tools/launch-film/** linguist-vendored
+tools/api-probe/**   linguist-documentation
+docs/**              linguist-documentation

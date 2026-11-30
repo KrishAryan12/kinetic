@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in Kinetic doesn't work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Please don't paste raw health data, exports or backups.** Describe the shape of the
+        problem instead (for example "HRV shows 0 on days the band was off").
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Today
+        2. Tap the recovery ring
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: 0.9.0
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone, Android version and band
+      placeholder: Pixel 10, Android 17, Fitbit Air
+  - type: dropdown
+    id: source
+    attributes:
+      label: Data source
+      options:
+        - Google Health (real data)
+        - Built-in fake data
+        - Not sure
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Optional. Redact anything personal.

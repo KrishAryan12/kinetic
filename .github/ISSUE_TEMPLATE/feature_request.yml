@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an idea for Kinetic
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: The question about your body or your day that Kinetic can't answer yet.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Fits the ground rules
+      description: See CONTRIBUTING.md.
+      options:
+        - label: Works without sending health data off the phone
+          required: true
+        - label: Doesn't need a medical claim or diagnosis
+          required: true

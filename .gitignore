@@ -12,7 +12,9 @@ captures/
 probe-output/
 /.gradle/
 /build/
-*/build/
+build/
 .kotlin/
-brag-output/composition/.hyperframes/
+.hyperframes/
 node_modules/
+*.log
+Thumbs.db
