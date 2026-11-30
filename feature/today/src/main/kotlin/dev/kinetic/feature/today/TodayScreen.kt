@@ -168,7 +168,7 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
 
             // Hero ring
             Column(Modifier.fillMaxWidth().reveal(1), horizontalAlignment = Alignment.CenterHorizontally) {
-                RecoveryGauge(f.recovery, Modifier.pressable(nav.recovery, "Explain recovery"), size = 256.dp)
+                RecoveryGauge(f.recovery, Modifier.pressable(nav.recovery, "Explain recovery"), size = 216.dp)
                 Spacer(Modifier.height(Space.xs))
                 Eyebrow(when (val r = f.recovery) {
                     is RecoveryResult.Score -> Recovery.band(r.value)
@@ -177,7 +177,17 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                 if ((f.recovery as? RecoveryResult.Score)?.lowConfidence == true) Text("Fewer inputs than usual today", style = KineticType.micro, color = c.warn, modifier = Modifier.padding(top = 4.dp))
                 Text("Tap the ring to see why", style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = 4.dp))
             }
-            Spacer(Modifier.height(Space.xl))
+            Spacer(Modifier.height(Space.l))
+
+            // At a glance: the numbers that move through the day, above the fold.
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(2).padding(bottom = Space.s)) {
+                val steps = f.steps.today
+                Stat("Steps", steps?.let { "%,d".format(it.toLong()) }, "", c.accent, Modifier.weight(1f),
+                    progress = steps?.let { (it / u.stepGoal).toFloat() }) { nav.metric("steps") }
+                val last = u.hr.lastOrNull()?.takeIf { u.nowMs - it.first < 2 * 3_600_000L }
+                Stat("Heart", last?.second?.let { "${it.toInt()}" }, "bpm", c.heart, Modifier.weight(1f)) { nav.live() }
+                Stat("Burned", u.energy?.burnedKcal?.let { "%,d".format(it.toLong()) }, "kcal", c.strain, Modifier.weight(1f)) { nav.meal() }
+            }
 
             // Key stats
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(2)) {
@@ -242,7 +252,7 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
 private fun hmShort(min: Int) = "${min / 60}h ${"%02d".format(min % 60)}m"
 
 @Composable
-private fun Stat(label: String, value: String?, unit: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun Stat(label: String, value: String?, unit: String, color: Color, modifier: Modifier, progress: Float? = null, onClick: () -> Unit) {
     val c = Kinetic.colors
     Card(modifier, onClick = onClick, label = "Open $label", padding = Space.m, shape = Radius.tile, tint = color) {
         Column {
@@ -252,8 +262,14 @@ private fun Stat(label: String, value: String?, unit: String, color: Color, modi
             }
             Spacer(Modifier.height(Space.s))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(value ?: "—", style = KineticType.figureLarge, color = if (value == null) c.textFaint else c.text, maxLines = 1)
-                if (value != null) Text(" $unit", style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(bottom = 4.dp))
+                Text(value ?: "—", style = if ((value?.length ?: 0) > 4) KineticType.headline.copy(fontFeatureSettings = "tnum") else KineticType.figureLarge,
+                    color = if (value == null) c.textFaint else c.text, maxLines = 1)
+                if (value != null && unit.isNotEmpty()) Text(" $unit", style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            if (progress != null) {
+                Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(3.dp).clip(Radius.pill).background(c.line)) {
+                    Box(Modifier.fillMaxWidth(progress.coerceIn(0.02f, 1f)).height(3.dp).clip(Radius.pill).background(color))
+                }
             }
         }
     }

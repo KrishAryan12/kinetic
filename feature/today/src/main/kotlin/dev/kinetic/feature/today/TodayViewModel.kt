@@ -47,6 +47,7 @@ sealed interface TodayUi {
         val energy: Energy? = null,
         val rhrBase: Double? = null,
         val hrMax: Double? = null,
+        val stepGoal: Int = 8000,
     ) : TodayUi
 }
 
@@ -108,6 +109,7 @@ class TodayViewModel @Inject constructor(private val data: TodayData, settings: 
     val ui: StateFlow<TodayUi> = minute.map { data.today() }.distinctUntilChanged().flatMapLatest { date -> data.full(date, viewModelScope) }
         // Only the clock moves each minute; the queries above rebuild when the date changes.
         .combine(minute) { ui, t -> if (ui is TodayUi.Ready) ui.copy(nowMs = t) else ui }
+        .combine(settings.stepGoal) { ui, g -> if (ui is TodayUi.Ready) ui.copy(stepGoal = g) else ui }
         .combine(settings.fakeMode) { ui, fake -> if (ui is TodayUi.Ready) ui.copy(fake = fake) else if (ui is TodayUi.Empty) TodayUi.Empty(fake) else ui }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi.Loading)
 }

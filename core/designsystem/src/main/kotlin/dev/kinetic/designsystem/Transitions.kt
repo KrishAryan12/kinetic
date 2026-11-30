@@ -8,11 +8,16 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 
 /**
  * Navigation motion (v4). Two patterns only, so the app feels consistent:
  *  - **Depth** (opening a detail): the new screen grows in from just behind the glass while the one you leave
- *    drifts forward and dissolves; going back reverses it exactly, and follows the predictive-back gesture.
+ *    drifts forward and dissolves.
+ *  - **Back** (button or predictive-back gesture): the screen you're on slides away to the right, opaque and on top,
+ *    and the previous one slides in beneath from slightly left, a little dim. Nothing is translucent mid-gesture, so
+ *    two screens never blend.
  *  - **Fade-through** (switching tabs): the old tab fades out quickly, the new one settles in from 97 %.
  * Durations stay under 420 ms; everything is off when the system's animations are off.
  */
@@ -27,10 +32,10 @@ object Transitions {
         fadeOut(tween(180, easing = Accelerate)) + scaleOut(tween(420, easing = Motion.Emphasized), targetScale = 1.05f)
 
     fun depthPopEnter(reduced: Boolean): EnterTransition = if (reduced) EnterTransition.None else
-        fadeIn(tween(260, delayMillis = 60, easing = Standard)) + scaleIn(tween(420, easing = Motion.Emphasized), initialScale = 1.05f)
+        slideInHorizontally(tween(360, easing = Standard)) { -it / 5 } + fadeIn(tween(360, easing = Standard), initialAlpha = 0.6f)
 
     fun depthPopExit(reduced: Boolean): ExitTransition = if (reduced) ExitTransition.None else
-        fadeOut(tween(180, easing = Accelerate)) + scaleOut(tween(420, easing = Motion.Emphasized), targetScale = 0.92f)
+        slideOutHorizontally(tween(360, easing = Standard)) { it }
 
     fun fadeThroughIn(reduced: Boolean): EnterTransition = if (reduced) EnterTransition.None else
         fadeIn(tween(220, delayMillis = 90, easing = Standard)) + scaleIn(tween(320, delayMillis = 90, easing = Motion.Emphasized), initialScale = 0.97f)

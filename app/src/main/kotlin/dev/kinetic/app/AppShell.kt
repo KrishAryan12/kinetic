@@ -133,31 +133,31 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
             popEnterTransition = { Transitions.depthPopEnter(reduced) },
             popExitTransition = { Transitions.depthPopExit(reduced) },
         ) {
-            composable(Tab.TODAY.route) { TodayRoute(todayNav) }
-            composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
-            composable(Tab.SYSTEM.route) { DataHealthRoute(onData = { nav.navigate("data") }, onGuide = { nav.navigate("guide") }) }
-            composable("guide") {
+            screen(Tab.TODAY.route) { TodayRoute(todayNav) }
+            screen(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
+            screen(Tab.SYSTEM.route) { DataHealthRoute(onData = { nav.navigate("data") }, onGuide = { nav.navigate("guide") }) }
+            screen("guide") {
                 GuideScreen(GuideNav(tab = { r -> nav.popBackStack(); tab(r) }, go = { r -> nav.navigate(r) }, back = { nav.popBackStack() }))
             }
-            composable("live") { dev.kinetic.feature.log.LiveRoute(onBack = { nav.popBackStack() }) }
-            composable("data") { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
-            composable(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
-            composable("food") { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
-            composable("calendar") { dev.kinetic.feature.today.CalendarRoute(onBack = { nav.popBackStack() }) }
-            composable("relation/{x}/{y}/{lag}") { RelationRoute(onBack = { nav.popBackStack() }) }
-            composable(Tab.LOG.route) { LogRoute(logNav) }
-            composable(
+            screen("live") { dev.kinetic.feature.log.LiveRoute(onBack = { nav.popBackStack() }) }
+            screen("data") { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
+            screen(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
+            screen("food") { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
+            screen("calendar") { dev.kinetic.feature.today.CalendarRoute(onBack = { nav.popBackStack() }) }
+            screen("relation/{x}/{y}/{lag}") { RelationRoute(onBack = { nav.popBackStack() }) }
+            screen(Tab.LOG.route) { LogRoute(logNav) }
+            screen(
                 "editor?kind={kind}&id={id}&type={type}",
                 arguments = listOf(
                     navArgument("kind") { defaultValue = "ACTIVITY" }, navArgument("id") { defaultValue = "new" }, navArgument("type") { defaultValue = "none" },
                 ),
             ) { EditorRoute(onDone = { nav.popBackStack() }) }
-            composable("activity/{key}") {
+            screen("activity/{key}") {
                 ActivityRoute(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate("editor?kind=ACTIVITY&id=$id") })
             }
-            composable("metric/{key}") { MetricRoute(onBack = { nav.popBackStack() }) }
-            composable("sleep") { SleepRoute(onBack = { nav.popBackStack() }) }
-            composable("recovery") { RecoveryRoute(onBack = { nav.popBackStack() }) }
+            screen("metric/{key}") { MetricRoute(onBack = { nav.popBackStack() }) }
+            screen("sleep") { SleepRoute(onBack = { nav.popBackStack() }) }
+            screen("recovery") { RecoveryRoute(onBack = { nav.popBackStack() }) }
         }
 
         // Floating pill navigation (hidden on detail screens, which have a back button).
@@ -234,3 +234,10 @@ private fun Soon(title: String, text: String) {
         }
     }
 }
+
+/** A destination on an opaque canvas, so back-gesture slides never blend two screens. */
+private fun androidx.navigation.NavGraphBuilder.screen(
+    route: String,
+    arguments: List<androidx.navigation.NamedNavArgument> = emptyList(),
+    content: @androidx.compose.runtime.Composable (androidx.navigation.NavBackStackEntry) -> Unit,
+) = composable(route, arguments) { e -> Box(Modifier.fillMaxSize().background(Kinetic.colors.base)) { content(e) } }
