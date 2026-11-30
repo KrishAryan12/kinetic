@@ -93,7 +93,7 @@ fun ActivityRoute(onBack: () -> Unit, onEdit: (String) -> Unit, vm: ActivityView
                     if (a.rejected) SecondaryButton("Undo", { vm.verdict(null) }, Modifier.fillMaxWidth())
                     else Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                         PrimaryButton("Yes, a ride", { vm.verdict(Verdict.CONFIRMED) }, Modifier.weight(1f))
-                        SecondaryButton("No", { vm.verdict(Verdict.REJECTED) }, Modifier.weight(1f))
+                        SecondaryButton("No", { vm.verdict(Verdict.REJECTED); onBack() }, Modifier.weight(1f))
                     }
                 }
             }

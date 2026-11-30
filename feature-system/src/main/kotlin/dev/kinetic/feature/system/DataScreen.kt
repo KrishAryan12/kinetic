@@ -169,11 +169,7 @@ fun DataRoute(onBack: () -> Unit, vm: DataViewModel = hiltViewModel()) {
     val pdfL = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { it?.let(vm::pdf) }
 
     Column(Modifier.fillMaxSize().background(c.base).verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
-        Spacer(Modifier.height(Space.xl))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", style = KineticType.title, color = c.text, modifier = Modifier.pressable(onBack, "Back").padding(end = Space.m))
-            Text("Reports & your data", style = KineticType.title, color = c.text)
-        }
+        dev.kinetic.designsystem.ScreenHeader("Reports & your data", onBack, eyebrow = "Data")
         msg?.let {
             KCard(Modifier.fillMaxWidth().padding(top = Space.m), tint = c.recovery) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

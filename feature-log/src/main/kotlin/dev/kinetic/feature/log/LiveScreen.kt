@@ -26,11 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -143,11 +145,7 @@ fun LiveRoute(onBack: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
     }
 
     Column(Modifier.fillMaxSize().background(c.base).verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
-        Spacer(Modifier.height(Space.xl))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("‹", style = KineticType.title, color = c.text, modifier = Modifier.pressable(onBack, "Back").padding(end = Space.m))
-            Text("Live heart rate", style = KineticType.title, color = c.text)
-        }
+        dev.kinetic.designsystem.ScreenHeader("Live heart rate", onBack, eyebrow = "Log")
         u.saved?.let { Text(it, style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = Space.m)) }
 
         when (val l = u.link) {
@@ -156,8 +154,10 @@ fun LiveRoute(onBack: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
                 val pulse by animateFloatAsState(if ((u.recent.size % 2) == 0) 1f else 0.96f, tween(180), label = "pulse")
                 Box(Modifier.fillMaxWidth().padding(vertical = Space.xl), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(u.bpm?.toString() ?: "—", style = KineticType.title.copy(fontSize = (88 * pulse).sp, fontFeatureSettings = "tnum"), color = zoneCol)
-                        Text(if (zone != null) "bpm · zone ${zone + 1}" else "bpm", style = KineticType.label, color = c.textDim)
+                        // Scale, not font size, so the beat never re-lays out the screen.
+                        Text(u.bpm?.toString() ?: "—", style = KineticType.display.copy(fontSize = 104.sp, lineHeight = 104.sp), color = zoneCol,
+                            modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse })
+                        dev.kinetic.designsystem.Eyebrow(if (zone != null) "bpm · zone ${zone + 1}" else "bpm")
                         if (u.contact == false) Text("The band reports poor skin contact.", style = KineticType.micro, color = c.warn)
                     }
                 }
@@ -212,6 +212,23 @@ fun LiveRoute(onBack: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
                 if (u.scanning && u.devices.isEmpty()) Text("Only devices that advertise the standard heart-rate service show up.", style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
             }
         }
+        SectionLabel("One tap from anywhere")
+        Text("Add Live HR to Quick Settings: swipe down from the top of the screen and it's there, even from the lock screen.", style = KineticType.label, color = c.textDim)
+        var tileNote by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        SecondaryButton("Add to Quick Settings", {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                val sbm = ctx.getSystemService(android.app.StatusBarManager::class.java)
+                sbm?.requestAddTileService(android.content.ComponentName(ctx.packageName, "dev.kinetic.app.LiveTile"), "Live HR",
+                    android.graphics.drawable.Icon.createWithResource(ctx.packageName, ctx.resources.getIdentifier("ic_tile_heart", "drawable", ctx.packageName)), ctx.mainExecutor) { r ->
+                    tileNote = when (r) {
+                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> "Added. Swipe down twice to see it."
+                        android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> "It's already in Quick Settings."
+                        else -> "Not added. You can also tap the pencil in Quick Settings and drag \"Live HR\" in."
+                    }
+                }
+            } else tileNote = "Open Quick Settings, tap the pencil and drag \"Live HR\" in."
+        }, Modifier.fillMaxWidth().padding(top = Space.m))
+        tileNote?.let { Text(it, style = KineticType.label, color = c.accent, modifier = Modifier.padding(top = Space.s)) }
         SectionLabel("How zones work")
         Text("Zones use your heart-rate reserve: (HR − resting) ÷ (max − resting). Z1 < 60 %, Z2 60–70, Z3 70–80, Z4 80–90, Z5 ≥ 90 %. Resting and max come from your synced data. Gaps over 5 s aren't counted. Live v${Live.VERSION}.",
             style = KineticType.micro, color = c.textFaint)

@@ -1,5 +1,10 @@
 package dev.kinetic.feature.today
 
+import androidx.compose.foundation.border
+import androidx.compose.material3.Icon
+import dev.kinetic.designsystem.KIcons
+import dev.kinetic.designsystem.RoundButton
+import dev.kinetic.designsystem.Eyebrow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -67,6 +73,10 @@ data class TodayNav(
     val system: () -> Unit,
     val sync: () -> Unit,
     val calendar: () -> Unit = {},
+    val meal: () -> Unit = {},
+    val activity: () -> Unit = {},
+    val live: () -> Unit = {},
+    val guide: () -> Unit = {},
 )
 
 fun KineticColors.of(s: Signal): Color = when (s) {
@@ -100,7 +110,11 @@ fun LoadingState(text: String) {
 fun Ambient(color: Color, content: @Composable () -> Unit) {
     val c = Kinetic.colors
     Box(Modifier.fillMaxSize().background(c.base)) {
-        Box(Modifier.fillMaxWidth().height(420.dp).background(Brush.radialGradient(listOf(color.copy(alpha = 0.16f), Color.Transparent), radius = 900f, center = androidx.compose.ui.geometry.Offset(540f, -60f))))
+        // Two soft light sources: the screen's signal colour from the upper right, a breath of champagne from the left.
+        Box(Modifier.fillMaxWidth().height(520.dp).drawBehind {
+            drawRect(Brush.radialGradient(listOf(color.copy(alpha = 0.13f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width * 0.85f, -size.height * 0.08f), radius = size.width * 1.0f))
+            drawRect(Brush.radialGradient(listOf(c.accent.copy(alpha = 0.035f), Color.Transparent), center = androidx.compose.ui.geometry.Offset(0f, size.height * 0.15f), radius = size.width * 0.8f))
+        })
         content()
     }
 }
@@ -135,26 +149,33 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
     Ambient(c.recovery) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
             Spacer(Modifier.height(Space.xl))
-            // Header
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(0)) {
+            // Header: date as an eyebrow, a light greeting, help on the right.
+            Row(verticalAlignment = Alignment.Top, modifier = Modifier.reveal(0)) {
                 Column(Modifier.weight(1f)) {
+                    Eyebrow(u.date.format(DateTimeFormatter.ofPattern("EEEE · d MMMM")))
+                    Spacer(Modifier.height(6.dp))
                     Text(greeting(), style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() })
-                    Text(u.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")) + " · " + syncAge(u.lastSyncMs, u.nowMs),
-                        style = KineticType.label, color = c.textDim)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                        val fresh = u.lastSyncMs != null && u.nowMs - u.lastSyncMs < 3 * 3_600_000L
+                        Box(Modifier.size(6.dp).clip(Radius.pill).background(if (fresh) c.ok else c.warn))
+                        Text("  " + syncAge(u.lastSyncMs, u.nowMs).replaceFirstChar(Char::uppercase), style = KineticType.micro, color = c.textDim)
+                        if (u.fake) Text("  ·  Sample data", style = KineticType.micro, color = c.warn)
+                    }
                 }
-                if (u.fake) Chip("Sample data", Tone.WARN)
+                RoundButton("?", "How to use Kinetic", nav.guide)
             }
             Spacer(Modifier.height(Space.xl))
 
             // Hero ring
             Column(Modifier.fillMaxWidth().reveal(1), horizontalAlignment = Alignment.CenterHorizontally) {
-                RecoveryGauge(f.recovery, Modifier.pressable(nav.recovery, "Explain recovery"), size = 232.dp)
-                Spacer(Modifier.height(Space.s))
-                Text(when (val r = f.recovery) {
-                    is RecoveryResult.Score -> Recovery.band(r.value).replaceFirstChar(Char::uppercase)
+                RecoveryGauge(f.recovery, Modifier.pressable(nav.recovery, "Explain recovery"), size = 256.dp)
+                Spacer(Modifier.height(Space.xs))
+                Eyebrow(when (val r = f.recovery) {
+                    is RecoveryResult.Score -> Recovery.band(r.value)
                     is RecoveryResult.Building -> "Learning your baseline"
-                }, style = KineticType.bodyStrong, color = c.text)
-                if ((f.recovery as? RecoveryResult.Score)?.lowConfidence == true) Text("Fewer inputs than usual today", style = KineticType.micro, color = c.warn)
+                }, color = c.recovery)
+                if ((f.recovery as? RecoveryResult.Score)?.lowConfidence == true) Text("Fewer inputs than usual today", style = KineticType.micro, color = c.warn, modifier = Modifier.padding(top = 4.dp))
+                Text("Tap the ring to see why", style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = 4.dp))
             }
             Spacer(Modifier.height(Space.xl))
 
@@ -162,23 +183,29 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(2)) {
                 val hrv = f.tiles.first { it.def.key == "hrv" }
                 val rhr = f.tiles.first { it.def.key == "rhr" }
-                Stat("Sleep", f.sleep?.asleepMin?.let(::hmShort), c.sleep, Modifier.weight(1f)) { nav.sleep() }
-                Stat("HRV", hrv.today?.let { "${fmt(it, 0)} ms" }, c.recovery, Modifier.weight(1f)) { nav.metric("hrv") }
-                Stat("Resting", rhr.today?.let { "${fmt(it, 0)} bpm" }, c.heart, Modifier.weight(1f)) { nav.metric("rhr") }
+                Stat("Sleep", f.sleep?.asleepMin?.let { "${it / 60}:${"%02d".format(it % 60)}" }, "h", c.sleep, Modifier.weight(1f)) { nav.sleep() }
+                Stat("HRV", hrv.today?.let { fmt(it, 0) }, "ms", c.recovery, Modifier.weight(1f)) { nav.metric("hrv") }
+                Stat("Resting", rhr.today?.let { fmt(it, 0) }, "bpm", c.heart, Modifier.weight(1f)) { nav.metric("rhr") }
             }
-            Spacer(Modifier.height(Space.m))
+
+            // Quick actions: the four things you do most, one tap each.
+            Row(Modifier.fillMaxWidth().padding(top = Space.xl).reveal(3), horizontalArrangement = Arrangement.SpaceBetween) {
+                QuickAction("Meal", KIcons.Meal, c.food, nav.meal)
+                QuickAction("Activity", KIcons.Activity, c.strain, nav.activity)
+                QuickAction("Live HR", KIcons.Heart, c.heart, nav.live)
+                QuickAction("Sync", KIcons.System, c.accent, nav.sync)
+            }
 
             // Brief
-            Card(Modifier.fillMaxWidth().reveal(3)) {
-                Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    f.brief.forEach { Text(it, style = KineticType.body, color = c.text) }
-                    f.sleepDebtMin?.takeIf { it > 0 }?.let { Text("Sleep debt this week: ${hm(it)}", style = KineticType.label, color = c.textDim) }
+            SectionLabel("Brief", Modifier.reveal(4))
+            Card(Modifier.fillMaxWidth().reveal(4), tint = c.accent) {
+                Row {
+                    Icon(KIcons.Sparkle, null, tint = c.accent, modifier = Modifier.size(18.dp).padding(top = 3.dp))
+                    Column(Modifier.padding(start = Space.m), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                        f.brief.forEach { Text(it, style = KineticType.body, color = c.text) }
+                        f.sleepDebtMin?.takeIf { it > 0 }?.let { Text("Sleep debt this week: ${hm(it)}", style = KineticType.label, color = c.textDim) }
+                    }
                 }
-            }
-            Spacer(Modifier.height(Space.l))
-            Row(horizontalArrangement = Arrangement.spacedBy(Space.m), modifier = Modifier.reveal(4)) {
-                PrimaryButton("Log something", nav.log, Modifier.weight(1.4f))
-                SecondaryButton("Sync", nav.sync, Modifier.weight(1f))
             }
 
             // Plan (calendar) and any experiment waiting for today's answer
@@ -186,7 +213,7 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
             ExperimentPrompt()
 
             // Your day
-            SectionLabel("Your day", Modifier.reveal(5), trailing = "Open timeline ›")
+            SectionLabel("Your day", Modifier.reveal(5), trailing = "Tap for timeline")
             Card(Modifier.fillMaxWidth().reveal(5), onClick = nav.timeline, label = "Open timeline") {
                 Column { DayTraceView(f.trace, u.hr, u.dayStartMs, u.nowMs) }
             }
@@ -211,17 +238,32 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
 private fun hmShort(min: Int) = "${min / 60}h ${"%02d".format(min % 60)}m"
 
 @Composable
-private fun Stat(label: String, value: String?, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun Stat(label: String, value: String?, unit: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
     val c = Kinetic.colors
-    Card(modifier, onClick = onClick, label = "Open $label", padding = Space.m, shape = Radius.tile) {
+    Card(modifier, onClick = onClick, label = "Open $label", padding = Space.m, shape = Radius.tile, tint = color) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(6.dp).clip(Radius.pill).background(color))
-                Text("  $label", style = KineticType.micro, color = c.textDim)
+                Box(Modifier.size(5.dp).clip(Radius.pill).background(color))
+                Eyebrow(label, Modifier.padding(start = 6.dp))
             }
-            Spacer(Modifier.height(Space.xs))
-            Text(value ?: "—", style = KineticType.headline.copy(fontFeatureSettings = "tnum"), color = if (value == null) c.textFaint else c.text, maxLines = 1)
+            Spacer(Modifier.height(Space.s))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(value ?: "—", style = KineticType.figureLarge, color = if (value == null) c.textFaint else c.text, maxLines = 1)
+                if (value != null) Text(" $unit", style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(bottom = 4.dp))
+            }
         }
+    }
+}
+
+@Composable
+private fun QuickAction(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, color: Color, onClick: () -> Unit) {
+    val c = Kinetic.colors
+    Column(Modifier.pressable(onClick, label, scale = 0.92f), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(60.dp).clip(Radius.pill).background(c.surface).border(1.dp, c.lineStrong, Radius.pill)
+            .drawBehind { drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.16f), Color.Transparent))) }, contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
+        }
+        Text(label, style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(top = Space.s))
     }
 }
 
@@ -235,11 +277,11 @@ fun RecoveryGauge(r: RecoveryResult, modifier: Modifier = Modifier, size: Dp = 1
             when (r) {
                 is RecoveryResult.Score -> {
                     AnimatedNumber(r.value, KineticType.display.copy(fontSize = KineticType.display.fontSize * (size.value / 232f)), c.text)
-                    Text("Recovery", style = KineticType.label, color = c.textDim)
+                    Eyebrow("Recovery")
                 }
                 is RecoveryResult.Building -> {
                     Text("${r.progress.values.maxOrNull() ?: 0}/${Baseline.MIN_N}", style = KineticType.hero, color = c.text)
-                    Text("nights learned", style = KineticType.label, color = c.textDim)
+                    Eyebrow("Nights learned")
                 }
             }
         }

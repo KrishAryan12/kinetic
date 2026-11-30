@@ -33,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.kinetic.analytics.Verdict
 import dev.kinetic.designsystem.Card
 import dev.kinetic.designsystem.Chip
+import dev.kinetic.designsystem.KIcons
 import dev.kinetic.designsystem.Kinetic
 import dev.kinetic.designsystem.KineticType
 import dev.kinetic.designsystem.Radius
@@ -43,6 +44,7 @@ import dev.kinetic.designsystem.SoftField
 import dev.kinetic.designsystem.SoftSwitch
 import dev.kinetic.designsystem.Space
 import dev.kinetic.designsystem.Tone
+import dev.kinetic.designsystem.UndoBar
 import dev.kinetic.designsystem.pressable
 import dev.kinetic.designsystem.reveal
 import dev.kinetic.feature.today.Ambient
@@ -71,25 +73,28 @@ fun LogRoute(nav: LogNav, vm: LogViewModel = hiltViewModel()) {
 @Composable
 private fun LogScreen(u: LogUi, nav: LogNav, vm: LogViewModel) {
     val c = Kinetic.colors
-    Ambient(c.strain) {
+    var showHidden by remember { mutableStateOf(false) }
+    var undoKey by remember { mutableStateOf<String?>(null) }
+    Ambient(c.strain) { Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
             Spacer(Modifier.height(Space.xl))
+            dev.kinetic.designsystem.Eyebrow("What your band can't know", Modifier.reveal(0))
+            Spacer(Modifier.height(6.dp))
             Text("Log", style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() }.reveal(0))
-            Text("Add what your band can't know", style = KineticType.label, color = c.textDim, modifier = Modifier.reveal(0))
             Spacer(Modifier.height(Space.l))
 
             // Quick actions: two large, two small.
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(1)) {
-                QuickTile("Badminton", "Log a session", c.strain, Modifier.weight(1f)) { nav.newActivity("BADMINTON") }
-                QuickTile("Activity", "Any other sport", c.recovery, Modifier.weight(1f)) { nav.newActivity(null) }
+                QuickTile("Badminton", "Log a session", c.strain, Modifier.weight(1f), KIcons.Activity) { nav.newActivity("BADMINTON") }
+                QuickTile("Activity", "Any other sport", c.recovery, Modifier.weight(1f), KIcons.Timeline) { nav.newActivity(null) }
             }
             Spacer(Modifier.height(Space.s))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(2)) {
-                QuickTile("Meal", "Photo, barcode or type", c.food, Modifier.weight(1f)) { nav.newMeal() }
+                QuickTile("Meal", "Photo, barcode or type", c.food, Modifier.weight(1f), KIcons.Meal) { nav.newMeal() }
                 WaterTile(Modifier.weight(1f), vm::water)
             }
             Spacer(Modifier.height(Space.s))
-            QuickTile("Live heart rate", "Stream from your band, with zones", c.bad, Modifier.fillMaxWidth().reveal(2)) { nav.live() }
+            QuickTile("Live heart rate", "Stream from your band, with zones", c.heart, Modifier.fillMaxWidth().reveal(2), KIcons.Heart) { nav.live() }
 
             // Tags
             SectionLabel("Today's tags", Modifier.reveal(3), trailing = "Explore compares days with and without them")
@@ -141,21 +146,28 @@ private fun LogScreen(u: LogUi, nav: LogNav, vm: LogViewModel) {
                 }
             }
 
-            // Recent
-            SectionLabel("Last 7 days", Modifier.reveal(5), trailing = "${u.entries.count { !it.rejected }}")
-            if (u.entries.isEmpty()) Text("Nothing logged or detected yet.", style = KineticType.label, color = c.textFaint)
-            u.entries.forEachIndexed { i, e -> EntryRow(e, Modifier.reveal(6 + minOf(i, 8)), nav, vm) }
+            // Recent. Rides marked "not a ride" leave this list at once; an undo bar shows for a few seconds and
+            // "Show hidden" brings them back for review.
+            val hidden = u.entries.count { it.rejected }
+            val shown = u.entries.filter { !it.rejected || showHidden }
+            SectionLabel("Last 7 days", Modifier.reveal(5), trailing = "${u.entries.size - hidden}")
+            if (shown.isEmpty()) Text("Nothing logged or detected yet.", style = KineticType.label, color = c.textFaint)
+            shown.forEachIndexed { i, e -> androidx.compose.runtime.key(e.key) { EntryRow(e, Modifier.reveal(6 + minOf(i, 8)), nav, vm) { undoKey = e.key } } }
+            if (hidden > 0) Text(if (showHidden) "Hide the $hidden marked not a ride" else "Show $hidden marked not a ride", style = KineticType.label, color = c.textDim,
+                modifier = Modifier.pressable({ showHidden = !showHidden }, "Toggle hidden").padding(vertical = Space.m))
             Spacer(Modifier.height(110.dp))
         }
-    }
+        UndoBar(undoKey?.let { "Hidden from your day" }, onUndo = { undoKey?.let { vm.verdict(it, null) }; undoKey = null }, onTimeout = { undoKey = null },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp))
+    } }
 }
 
 @Composable
-private fun QuickTile(title: String, sub: String, color: Color, modifier: Modifier, onClick: () -> Unit) {
+private fun QuickTile(title: String, sub: String, color: Color, modifier: Modifier, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
     val c = Kinetic.colors
     Card(modifier.height(108.dp), onClick = onClick, label = "Log $title", padding = Space.l, shape = Radius.tile, tint = color) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
-            Box(Modifier.size(10.dp).clip(Radius.pill).background(color))
+            androidx.compose.material3.Icon(icon, null, tint = color, modifier = Modifier.size(22.dp))
             Column {
                 Text(title, style = KineticType.headline, color = c.text)
                 Text(sub, style = KineticType.micro, color = c.textDim)
@@ -183,7 +195,7 @@ private fun WaterTile(modifier: Modifier, onWater: (Int) -> Unit) {
 private val timeFmt = DateTimeFormatter.ofPattern("EEE HH:mm")
 
 @Composable
-private fun EntryRow(e: Entry, modifier: Modifier, nav: LogNav, vm: LogViewModel) {
+private fun EntryRow(e: Entry, modifier: Modifier, nav: LogNav, vm: LogViewModel, onRejected: () -> Unit) {
     val c = Kinetic.colors
     val dot = when (e.kind) { LogKind.ACTIVITY -> c.strain; LogKind.MEAL -> c.food; LogKind.WATER -> c.stageRem }
     val open = { if (e.kind == LogKind.ACTIVITY) nav.openActivity(e.key) else nav.editLog(e.key.removePrefix("l:")) }
@@ -202,7 +214,7 @@ private fun EntryRow(e: Entry, modifier: Modifier, nav: LogNav, vm: LogViewModel
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                     Text("Was this a ride?", style = KineticType.label, color = c.text, modifier = Modifier.weight(1f))
                     SelectChip("Yes", false, { vm.verdict(e.key, Verdict.CONFIRMED) }, color = c.ok)
-                    SelectChip("No", false, { vm.verdict(e.key, Verdict.REJECTED) }, color = c.bad)
+                    SelectChip("No", false, { vm.verdict(e.key, Verdict.REJECTED); onRejected() }, color = c.bad)
                 }
             }
             if (e.rejected) Text("Undo", style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = 6.dp).pressable({ vm.verdict(e.key, null) }, "Undo"))

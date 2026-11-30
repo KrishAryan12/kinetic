@@ -76,6 +76,8 @@ fun ExploreRoute(nav: ExploreNav, vm: ExploreViewModel = hiltViewModel()) {
     Ambient(c.sleep) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
             Spacer(Modifier.height(Space.xl))
+            dev.kinetic.designsystem.Eyebrow("Patterns in your data", Modifier.reveal(0))
+            Spacer(Modifier.height(6.dp))
             Text("Explore", style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() }.reveal(0))
             Text(r?.let { "${it.matrix.n} days · ${it.matrix.features.size} signals · ${it.relations.size} relationships tested" } ?: "Analysing your data…",
                 style = KineticType.label, color = c.textDim, modifier = Modifier.reveal(0))

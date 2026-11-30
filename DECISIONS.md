@@ -82,3 +82,8 @@
 | 2026-11-30 | Widget built with RemoteViews, not Glance | No new dependency for two numbers |
 | 2026-11-30 | Widget numbers cached in app-private preferences outside the encrypted database | The widget must draw without opening the database; only two numbers and a time |
 | 2026-11-30 | Shortcut and tile intents may only open an allow-listed set of routes | The activity is exported; arbitrary routes from intents aren't accepted |
+| 2026-11-30 | Design system v3 "Noir": near-black canvas, hairline-edged flat surfaces, champagne as the single brand accent, small-caps eyebrows, light display figures | v2 read as "cheap": gradient-tinted cards, toy-like button lip, text-glyph back arrows, no icon |
+| 2026-11-30 | Rides marked "not a ride" leave the Log list at once, with a 6 s undo bar; "Show hidden" restores them for review | Keeping a greyed row with Undo looked like the action had failed |
+| 2026-11-30 | First-run tour (3 pages) and a Guide screen (? on Today; Data tab) with direct links and one-tap widget/tile adding | Features were hard to find (e.g. the Live HR tile) |
+| 2026-11-30 | Widget has two responsive sizes (ring; ring plus 4 stats with deltas), ring drawn as a bitmap | More informative without a new dependency |
+| 2026-11-30 | Adaptive launcher icon with monochrome layer; dark splash theme | No icon existed; avoids a white flash on launch |

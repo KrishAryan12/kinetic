@@ -45,21 +45,34 @@ import androidx.compose.ui.draw.clip
 import dev.kinetic.feature.system.DataHealthViewModel.Companion.fmtTime
 
 @Composable
-fun DataHealthRoute(onData: () -> Unit = {}, vm: DataHealthViewModel = hiltViewModel()) {
+fun DataHealthRoute(onData: () -> Unit = {}, onGuide: () -> Unit = {}, vm: DataHealthViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    DataHealthScreen(ui, onSync = vm::syncNow, onSignIn = { vm.signIn() }, onFake = { vm.setFake(it) }, onData = onData)
+    DataHealthScreen(ui, onSync = vm::syncNow, onSignIn = { vm.signIn() }, onFake = { vm.setFake(it) }, onData = onData, onGuide = onGuide)
 }
 
 @Composable
-fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit, onFake: (Boolean) -> Unit, onData: () -> Unit = {}) {
+fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit, onFake: (Boolean) -> Unit, onData: () -> Unit = {}, onGuide: () -> Unit = {}) {
     val c = Kinetic.colors
     LazyColumn(
         Modifier.fillMaxSize().background(c.base).padding(horizontal = Space.gutter),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Spacer(Modifier.height(24.dp)); Text("System", style = KineticType.title, color = c.text); Text("Data health, sync and storage", style = KineticType.label, color = c.textDim) }
-        if (ui.fake) item { Banner("FAKE DATA MODE — generated data, separate database. Nothing here is yours.", c.warn) }
+        item {
+            Spacer(Modifier.height(24.dp))
+            dev.kinetic.designsystem.Eyebrow("Sync · health · storage")
+            Spacer(Modifier.height(6.dp))
+            Text("Data", style = KineticType.title, color = c.text)
+        }
+        if (ui.fake) item { Banner("Sample data is on. Everything you see is generated and kept in a separate database.", c.warn) }
 
+        item {
+            Card("YOUR DATA") {
+                Line("Reports", "weekly, monthly, PDF")
+                Line("Export", "CSV + JSON, encrypted backup")
+                PrimaryButton("Reports, export & backup", onData, Modifier.fillMaxWidth().padding(top = 12.dp))
+                SecondaryButton("Guide, widget & Quick Settings tile", onGuide, Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+        }
         item {
             Card("SIGN-IN") {
                 Line("Google Health", ui.auth)
@@ -89,19 +102,12 @@ fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit,
             }
         }
         item {
-            Card("YOUR DATA") {
-                Line("Reports", "weekly, monthly, PDF")
-                Line("Export", "CSV + JSON, encrypted backup")
-                PrimaryButton("Reports, export & backup", onData, Modifier.fillMaxWidth().padding(top = 12.dp))
-            }
-        }
-        item {
             Card("STORAGE") {
                 Line("Database (encrypted)", "%.1f MB".format(ui.dbBytes / 1_048_576.0))
                 Line("Raw pages kept (3 d TTL)", ui.rawPages.toString())
             }
         }
-        item { Text("Data types", style = KineticType.headline, color = c.text, modifier = Modifier.padding(top = 16.dp)) }
+        item { dev.kinetic.designsystem.SectionLabel("Data types", trailing = "Tap a row for details") }
         items(ui.rows, key = { it.type.id }) { TypeRowView(it, ui.nowMs) }
         item { Spacer(Modifier.height(110.dp)) }
     }
@@ -114,11 +120,11 @@ private fun TypeRowView(r: TypeRow, now: Long) {
     val color = when (r.status) {
         Status.OK -> c.ok; Status.STALE, Status.NO_DATA -> c.warn; Status.ERROR -> c.bad; Status.PENDING, Status.UNSUPPORTED -> c.textDim
     }
-    Column(Modifier.fillMaxWidth().clip(Radius.tile).background(c.surface).pressable({ open = !open }, r.type.id, scale = 0.985f).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().clip(Radius.tile).background(c.surface).border(1.dp, c.line, Radius.tile).pressable({ open = !open }, r.type.id, scale = 0.985f).padding(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(r.type.id, style = KineticType.figure, color = c.text, modifier = Modifier.weight(1f))
             // Status is text plus colour, never colour alone.
-            Text(r.status.label, style = KineticType.label, color = color, modifier = Modifier.border(1.dp, color).padding(horizontal = 6.dp, vertical = 2.dp))
+            Text(r.status.label, style = KineticType.micro, color = color, modifier = Modifier.clip(Radius.pill).background(color.copy(alpha = 0.10f)).border(1.dp, color.copy(alpha = 0.3f), Radius.pill).padding(horizontal = 8.dp, vertical = 3.dp))
         }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("${r.count}${if (r.compacted > 0) " +${r.compacted}m" else ""} rec", style = KineticType.figure, color = c.textDim, modifier = Modifier.width(120.dp))
@@ -141,7 +147,7 @@ private fun TypeRowView(r: TypeRow, now: Long) {
 private fun WeekStrip(days: List<Boolean>) {
     val c = Kinetic.colors
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp), modifier = Modifier.semantics { contentDescription = "${days.count { it }} of 7 days have data" }) {
-        days.forEach { has -> Box(Modifier.size(8.dp).then(if (has) Modifier.background(c.text) else Modifier.border(1.dp, c.line))) }
+        days.forEach { has -> Box(Modifier.size(7.dp).clip(Radius.pill).then(if (has) Modifier.background(c.accent) else Modifier.border(1.dp, c.lineStrong, Radius.pill))) }
     }
     Text(" ${days.count { it }}/7", style = KineticType.figure, color = c.textDim)
 }
@@ -149,10 +155,12 @@ private fun WeekStrip(days: List<Boolean>) {
 @Composable
 private fun Card(title: String, content: @Composable () -> Unit) {
     val c = Kinetic.colors
-    Column(Modifier.fillMaxWidth().clip(Radius.card).background(c.surface).padding(16.dp)) {
-        Text(title.lowercase().replaceFirstChar(Char::uppercase), style = KineticType.label, color = c.textDim)
-        Spacer(Modifier.height(6.dp))
-        content()
+    dev.kinetic.designsystem.Card(Modifier.fillMaxWidth()) {
+        Column {
+            dev.kinetic.designsystem.Eyebrow(title)
+            Spacer(Modifier.height(Space.s))
+            content()
+        }
     }
 }
 
@@ -161,14 +169,14 @@ private fun Line(k: String, v: String) {
     val c = Kinetic.colors
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(k, style = KineticType.figure, color = c.textDim, modifier = Modifier.width(140.dp))
-        Text(v, style = KineticType.figure, color = c.text)
+        Text(v, style = KineticType.figure, color = c.text, modifier = Modifier.weight(1f))
     }
 }
 
 @Composable
 private fun Banner(text: String, color: Color) {
-    Text(text, color = Kinetic.colors.base, fontWeight = FontWeight.Bold, style = KineticType.label,
-        modifier = Modifier.fillMaxWidth().clip(Radius.tile).background(color).padding(12.dp))
+    Text(text, color = color, style = KineticType.label,
+        modifier = Modifier.fillMaxWidth().clip(Radius.tile).background(color.copy(alpha = 0.08f)).border(1.dp, color.copy(alpha = 0.3f), Radius.tile).padding(14.dp))
 }
 
 private fun age(ms: Long?, now: Long): String {

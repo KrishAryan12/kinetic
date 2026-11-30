@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -63,19 +65,27 @@ private val dayFmt = DateTimeFormatter.ofPattern("EEE d MMM")
 private fun hhmm(ms: Long, off: Int) = Instant.ofEpochMilli(ms).atOffset(ZoneOffset.ofTotalSeconds(off)).toLocalTime().toString().take(5)
 
 @Composable
-fun DetailScaffold(title: String, onBack: () -> Unit, glow: Color = Kinetic.colors.textDim, content: @Composable () -> Unit) {
+fun DetailScaffold(title: String, onBack: () -> Unit, glow: Color = Kinetic.colors.textDim, eyebrow: String? = null, content: @Composable () -> Unit) {
     val c = Kinetic.colors
+    val scroll = rememberScrollState()
+    // A compact bar fades in once the large title has scrolled away, so you always know where you are.
+    val barAlpha by androidx.compose.animation.core.animateFloatAsState(if (scroll.value > 180) 1f else 0f, androidx.compose.animation.core.tween(dev.kinetic.designsystem.Motion.FAST), label = "bar")
     Ambient(glow) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
-            Spacer(Modifier.height(Space.l))
-            Box(Modifier.size(44.dp).clip(Radius.pill).background(c.surfaceHigh).pressable(onBack, "Back", scale = 0.9f), contentAlignment = Alignment.Center) {
-                Icon(KIcons.Back, contentDescription = "Back", tint = c.text, modifier = Modifier.size(22.dp))
+        Box(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = Space.gutter)) {
+                dev.kinetic.designsystem.ScreenHeader(title, onBack, eyebrow = eyebrow)
+                Spacer(Modifier.height(Space.l))
+                content()
+                Spacer(Modifier.height(96.dp))
             }
-            Spacer(Modifier.height(Space.l))
-            Text(title, style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() }.reveal(0))
-            Spacer(Modifier.height(Space.m))
-            content()
-            Spacer(Modifier.height(96.dp))
+            if (barAlpha > 0.01f) Row(
+                Modifier.fillMaxWidth().graphicsLayer { alpha = barAlpha }.background(Brush.verticalGradient(listOf(c.base, c.base.copy(alpha = 0.92f), Color.Transparent)))
+                    .padding(horizontal = Space.gutter).padding(top = Space.m, bottom = Space.xl),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                dev.kinetic.designsystem.BackButton(onBack)
+                Text(title, style = KineticType.bodyStrong, color = c.text, maxLines = 1, modifier = Modifier.weight(1f).padding(horizontal = Space.m))
+            }
         }
     }
 }
@@ -249,6 +259,8 @@ fun TimelineRoute(onSleep: () -> Unit, onActivity: (String) -> Unit = {}, vm: Ti
     Ambient(c.sleep) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.gutter)) {
             Spacer(Modifier.height(Space.xl))
+            dev.kinetic.designsystem.Eyebrow("Hour by hour", Modifier.reveal(0))
+            Spacer(Modifier.height(6.dp))
             Text("Timeline", style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() }.reveal(0))
             Spacer(Modifier.height(Space.m))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(1)) {

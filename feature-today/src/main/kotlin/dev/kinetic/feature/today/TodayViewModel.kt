@@ -54,8 +54,12 @@ class TodayViewModel @Inject constructor(private val repo: HealthRepository, set
         .onEach { u ->
             // Keep the home-screen widget current; never from fake data.
             if (u is TodayUi.Ready && !u.fake) runCatching {
+                val f = u.facts
+                val hrv = f.tiles.firstOrNull { it.def.key == "hrv" }; val rhr = f.tiles.firstOrNull { it.def.key == "rhr" }
                 dev.kinetic.local.WidgetCache.write(ctx, dev.kinetic.local.WidgetCache.Snapshot(
-                    (u.facts.recovery as? dev.kinetic.analytics.RecoveryResult.Score)?.value, u.facts.sleep?.asleepMin, System.currentTimeMillis()))
+                    recovery = (f.recovery as? dev.kinetic.analytics.RecoveryResult.Score)?.value, sleepMin = f.sleep?.asleepMin, atMs = System.currentTimeMillis(),
+                    sleepNeedMin = f.sleepNeedMin, hrv = hrv?.today?.let { Math.round(it).toInt() }, hrvDelta = hrv?.delta?.let { Math.round(it).toInt() },
+                    rhr = rhr?.today?.let { Math.round(it).toInt() }, rhrDelta = rhr?.delta?.let { Math.round(it).toInt() }, steps = f.steps.today?.toInt()))
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi.Loading)
