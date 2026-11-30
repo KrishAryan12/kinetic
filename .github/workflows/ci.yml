@@ -18,9 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -29,7 +29,7 @@ jobs:
         with:
           packages: "platforms;android-37.2 build-tools;37.0.0 platform-tools"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
 
       - name: Unit tests
         run: ./gradlew testDebugUnitTest :analytics:test :core-model:test --stacktrace
@@ -37,8 +37,8 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug
 
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/upload-artifact@v5
+        if: failure()
         with:
           name: test-reports
           path: "**/build/reports/tests/"
