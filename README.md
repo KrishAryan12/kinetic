@@ -230,7 +230,7 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) fi
 
 ## License
 
-[MIT](LICENSE). Music in the launch film is from the HyperFrames/brag asset library and is not covered by this licence.
+[MIT](LICENSE). Music in the launch film is "Happy Beats / Business Moves" by [ende.app](https://ende.app/en), via the brag asset library, and is not covered by this licence.
 
 <div align="center">
 <br />

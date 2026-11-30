@@ -6,7 +6,7 @@ so the go / change / drop table in Phase 0 step 7 is built on facts, not guesses
 Built and tested on 2026-11-29: `testDebugUnitTest` passes (8 tests: stats, gaps, BLE HR parser), and `assembleDebug` succeeds.
 **Not yet tested on a device or against your account.** That is what the steps below do.
 
-## A. Google Cloud setup: DONE 2026-11-29 (project `kinetic-personal-516217`, External, Testing)
+## A. Google Cloud setup: DONE 2026-11-29 (project `kinetic-personal-<id>`, External, Testing)
 
 1. Open https://console.cloud.google.com → project picker → **New project** → name `kinetic-personal` → Create. Select it.
 2. Enable the API: https://console.developers.google.com/apis/library/health.googleapis.com → **Enable**.
@@ -22,7 +22,7 @@ Built and tested on 2026-11-29: `testDebugUnitTest` passes (8 tests: stats, gaps
    `irn.readonly`, `nutrition.readonly`, `activity_and_fitness.writeonly`, `nutrition.writeonly` → Save.
 6. **Clients → Create client → Android**
    - Package name: `dev.kinetic.probe`
-   - SHA-1: `AB:E5:59:79:F1:1B:1B:E5:EB:E9:5E:3B:89:82:B3:3E:B9:DE:F7:35` (the debug key on this PC; not a secret)
+   - SHA-1: `<debug key SHA-1>` (the debug key on this PC; not a secret)
    - Create. There is **no client secret**. That is the point of Plan A.
 7. On the phone, open the **Google Health app** and make sure your Fitbit Air data is linked there. The docs require this before API consent.
 
@@ -31,7 +31,7 @@ Built and tested on 2026-11-29: `testDebugUnitTest` passes (8 tests: stats, gaps
 1. Phone: Settings → About phone → tap **Build number** 7×. Then Settings → System → Developer options → **USB debugging** on.
 2. Connect USB, accept the prompt, then in Claude Code run:
    ```
-   ! "D:\KineticDev\Android\Sdk\platform-tools\adb.exe" install -r "C:\Users\KA's Lappy\OneDrive\Desktop\AirBit\spike\app\build\outputs\apk\debug\app-debug.apk"
+   ! "D:\KineticDev\Android\Sdk\platform-tools\adb.exe" install -r "<repo>\spike\app\build\outputs\apk\debug\app-debug.apk"
    ```
 
 ## C. Run the probe (in this order)
@@ -51,7 +51,7 @@ Built and tested on 2026-11-29: `testDebugUnitTest` passes (8 tests: stats, gaps
 ## D. Send results back
 
 ```
-! "D:\KineticDev\Android\Sdk\platform-tools\adb.exe" pull /sdcard/Android/data/dev.kinetic.probe/files/probe "C:\Users\KA's Lappy\OneDrive\Desktop\AirBit\spike\probe-output"
+! "D:\KineticDev\Android\Sdk\platform-tools\adb.exe" pull /sdcard/Android/data/dev.kinetic.probe/files/probe "<repo>\spike\probe-output"
 ```
 
 `probe-output/` is git-ignored and never pushed. It holds raw health data. Before I read anything,

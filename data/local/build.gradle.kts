@@ -34,7 +34,7 @@ dependencies {
 }
 
 // Robolectric resolves android-all jars under ~/.m2 and extracts natives to java.io.tmpdir. A space or quote in
-// the user path (this machine: C:\Users\KA's Lappy) breaks both, so tests then use a sandbox home without one.
+// the user path (e.g. a Windows user name with an apostrophe) breaks both, so tests then use a sandbox home without one.
 // Override the location with -Pkinetic.testHome=<dir>.
 tasks.withType<Test>().configureEach {
     val home = System.getProperty("user.home")
