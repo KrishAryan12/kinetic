@@ -230,9 +230,22 @@ data class Relationship(
     val adjustedForWeekday: Boolean,
     /** x is mostly explained by weekday (e.g. badminton every Mon/Wed/Fri), so weekday can't be separated out. */
     val weekdayBound: Boolean = false,
+    /** v2: 80 % bootstrap interval of [diff] (high third minus low third, or yes minus no for tags). */
+    val ciLow: Double? = null, val ciHigh: Double? = null,
+    /** v2: same sign and |rho| >= 0.15 in both chronological halves of the data. Null when not checked. */
+    val replicated: Boolean? = null,
+    /** v2: both series had their slow trend (rolling median) removed before testing. */
+    val detrended: Boolean = false,
 ) {
     val strength get() = when { abs(rho) >= 0.4 -> Strength.STRONG; abs(rho) >= 0.2 -> Strength.MODERATE; else -> Strength.WEAK }
-    val confidence get() = when { q < 0.05 && n >= 21 -> Confidence.SOLID; q < 0.2 -> Confidence.SUGGESTIVE; else -> Confidence.UNCLEAR }
+    val confidence get() = when {
+        replicated == false -> if (q < 0.05) Confidence.SUGGESTIVE else Confidence.UNCLEAR
+        q < 0.05 && n >= 21 -> Confidence.SOLID
+        q < 0.2 -> Confidence.SUGGESTIVE
+        else -> Confidence.UNCLEAR
+    }
+    /** The interval doesn't straddle zero: the direction of the effect is settled. */
+    val directionSettled get() = ciLow != null && ciHigh != null && (ciLow > 0 || ciHigh < 0)
     val diff get() = highY - lowY
     /** Whether the high-x side is better for y (+1), worse (−1) or neutral (0). */
     val goodness get() = if (y.higherIsBetter == 0 || abs(diff) < 1e-9) 0 else if (diff * y.higherIsBetter > 0) 1 else -1
@@ -244,10 +257,21 @@ data class Relationship(
         return if (x.binary) "After days tagged ${x.inline}, ${y.inline} $when_ averaged $hi, vs $lo otherwise."
         else "When ${x.inline} is $hiWord, ${y.inline} $when_ averages $hi, vs $lo when it's $loWord."
     }
+
+    /** "-8 ms (-12 to -4)": the effect in the outcome's own units, with its 80 % range when known. */
+    fun effectText(): String {
+        val unitY = if (y.unit == "clock") y.copy(unit = "min") else y
+        fun signed(v: Double) = (if (v > 0) "+" else if (v < 0) "−" else "") + unitY.fmt(abs(v))
+        val main = signed(diff)
+        val lo = ciLow; val hi = ciHigh
+        return if (lo == null || hi == null) main else "$main (${signed(lo).substringBefore(' ')} to ${signed(hi)})"
+    }
 }
 
 /**
- * Relations engine v1.
+ * Relations engine. v1 ([all]) scans every pair at lags 0-7 for the Links browser; v2 ([focused]) produces the
+ * findings: behaviours -> recovery and sleep, detrended, replicated across halves, with an effect range.
+ * (v1 notes follow.)
  *  - Spearman ρ on complete pairs, lags 0–7 days in the natural direction (day → following mornings, morning → same day).
  *  - Optional weekday adjustment: each series minus its weekday mean before ranking (removes "weekends differ").
  *  - p from the t approximation, Benjamini–Hochberg q across every pair tested.
@@ -255,7 +279,7 @@ data class Relationship(
  * Correlation, not causation: the UI says so on every result.
  */
 object Relations {
-    const val VERSION = 1
+    const val VERSION = 2
     const val MIN_N = 14
 
     fun pairsFor(m: DayMatrix, maxLag: Int = 7): List<Triple<Feature, Feature, Int>> {
@@ -319,6 +343,105 @@ object Relations {
         return Relationship(x, y, lag, px.size, rho, Stats.corrP(rho, px.size), 1.0, lo.average(), hi.average(), lo.size, hi.size, useAdj, bound)
     }
 
+    // ---- v2: the focused family behind "Strongest links" ----
+
+    /** Outcomes worth explaining: how you recover and sleep. */
+    val OUTCOMES = setOf("recovery", "hrv", "rhr", "resp", "sleep_min", "sleep_eff", "deep_min", "rem_min", "awakenings")
+    private val CAUSE_GROUPS = setOf(FGroup.ACTIVITY, FGroup.FOOD, FGroup.TAG, FGroup.CALENDAR)
+    private val CAUSE_KEYS = setOf("bedtime", "sleep_min")
+
+    /**
+     * Things you do -> how you recover and sleep, at plausible lags only (same night, next morning, two days on).
+     * Roughly 30x fewer tests than [pairsFor], so Benjamini-Hochberg keeps real effects.
+     */
+    fun focusedPairs(m: DayMatrix): List<Triple<Feature, Feature, Int>> {
+        val out = mutableListOf<Triple<Feature, Feature, Int>>()
+        for (x in m.features) {
+            if (x.group !in CAUSE_GROUPS && x.key !in CAUSE_KEYS) continue
+            for (y in m.features) {
+                if (y.key !in OUTCOMES || x.key == y.key || y.key in x.derivedFrom || x.key in y.derivedFrom) continue
+                val lags = when {
+                    x.phase == Phase.DAY && y.phase == Phase.MORNING -> 1..2 // today's choices -> following mornings
+                    x.key == "bedtime" -> 0..1                                // tonight's bedtime -> this night, next
+                    x.key == "sleep_min" -> 1..2                              // last night's sleep -> following mornings
+                    else -> 0..1
+                }
+                for (l in lags) out += Triple(x, y, l)
+            }
+        }
+        return out
+    }
+
+    /** Each value minus the median of its neighbours (+-[half] days, itself excluded): removes slow drifts. */
+    fun detrend(v: List<Double?>, half: Int = 10): List<Double?> = v.indices.map { i ->
+        val x = v[i] ?: return@map null
+        val w = ((i - half).coerceAtLeast(0)..(i + half).coerceAtMost(v.size - 1)).filter { it != i }.mapNotNull { v[it] }
+        if (w.size < 5) x else x - Baseline.median(w)
+    }
+
+    /** Relations v2: focused family, detrended + weekday-adjusted, split-half replication, bootstrap ranges. */
+    fun focused(m: DayMatrix): List<Relationship> {
+        val r2 = HashMap<String, Double>()
+        val prepared = HashMap<String, List<Double?>>()
+        fun series(f: Feature): List<Double?>? {
+            val raw = m.col(f.key) ?: return null
+            return prepared.getOrPut(f.key) {
+                if (f.binary) raw
+                else {
+                    val bound = r2.getOrPut(f.key) { weekdayR2(m.days, raw) } > 0.6
+                    detrend(if (bound) raw else weekdayAdjust(m.days, raw))
+                }
+            }
+        }
+        val rs = focusedPairs(m).mapNotNull { (x, y, lag) ->
+            val xs = series(x) ?: return@mapNotNull null
+            val ys = series(y) ?: return@mapNotNull null
+            val xs0 = m.col(x.key)!!; val ys0 = m.col(y.key)!!
+            val px = ArrayList<Double>(); val py = ArrayList<Double>(); val rawX = ArrayList<Double>(); val rawY = ArrayList<Double>()
+            for (i in 0 until m.n - lag) {
+                val a = xs[i]; val b = ys[i + lag]
+                if (a != null && b != null) { px += a; py += b; rawX += xs0[i]!!; rawY += ys0[i + lag]!! }
+            }
+            if (px.size < MIN_N) return@mapNotNull null
+            val rho = Stats.spearman(px, py); if (rho.isNaN()) return@mapNotNull null
+            val (lo, hi) = split(x.binary, rawX, rawY) ?: return@mapNotNull null
+            val h = px.size / 2
+            val ra = Stats.spearman(px.subList(0, h), py.subList(0, h))
+            val rb = Stats.spearman(px.subList(h, px.size), py.subList(h, py.size))
+            val replicated = !ra.isNaN() && !rb.isNaN() && ra * rho > 0 && rb * rho > 0 && abs(ra) >= 0.15 && abs(rb) >= 0.15
+            val (cl, ch) = bootstrap(x.binary, rawX, rawY, seed = (x.key + "|" + y.key + "|" + lag).hashCode().toLong())
+            val bound = !x.binary && (r2[x.key] ?: 0.0) > 0.6
+            Relationship(x, y, lag, px.size, rho, Stats.corrP(rho, px.size), 1.0, lo.average(), hi.average(), lo.size, hi.size,
+                adjustedForWeekday = !bound, weekdayBound = bound, ciLow = cl, ciHigh = ch, replicated = replicated, detrended = true)
+        }
+        val q = Stats.bh(rs.map { it.p })
+        return rs.mapIndexed { i, r -> r.copy(q = q[i]) }
+    }
+
+    private fun split(binary: Boolean, rawX: List<Double>, rawY: List<Double>): Pair<List<Double>, List<Double>>? = if (binary) {
+        val yes = rawY.filterIndexed { i, _ -> rawX[i] >= 0.5 }; val no = rawY.filterIndexed { i, _ -> rawX[i] < 0.5 }
+        if (yes.size < 3 || no.size < 3) null else no to yes
+    } else {
+        val order = rawX.indices.sortedBy { rawX[it] }; val t = order.size / 3
+        if (t < 3) null else order.take(t).map { rawY[it] } to order.takeLast(t).map { rawY[it] }
+    }
+
+    /** 80 % percentile bootstrap of the high-minus-low difference; deterministic (seeded LCG), 400 resamples. */
+    fun bootstrap(binary: Boolean, rawX: List<Double>, rawY: List<Double>, seed: Long, b: Int = 400): Pair<Double?, Double?> {
+        var st = seed xor 0x5DEECE66DL
+        fun next(n: Int): Int { st = st * 6364136223846793005L + 1442695040888963407L; return Math.floorMod(st ushr 33, n.toLong()).toInt() }
+        val n = rawX.size
+        val diffs = ArrayList<Double>(b)
+        repeat(b) {
+            val ix = IntArray(n) { next(n) }
+            val sp = split(binary, ix.map { rawX[it] }, ix.map { rawY[it] })
+            if (sp != null) diffs += sp.second.average() - sp.first.average()
+        }
+        if (diffs.size < b / 2) return null to null
+        diffs.sort()
+        return diffs[(diffs.size * 0.10).toInt()] to diffs[(diffs.size * 0.90).toInt().coerceAtMost(diffs.size - 1)]
+    }
+
     /** Every pair, BH-corrected together. */
     fun all(m: DayMatrix, maxLag: Int = 7, adjust: Boolean = true): List<Relationship> {
         val cache = HashMap<String, Double>()
@@ -332,7 +455,7 @@ object Relations {
      * Empty is a valid answer.
      */
     fun findings(rs: List<Relationship>, limit: Int = 8): List<Relationship> {
-        val ranked = rs.filter { it.confidence != Confidence.UNCLEAR && it.strength != Strength.WEAK }
+        val ranked = rs.filter { it.confidence != Confidence.UNCLEAR && it.strength != Strength.WEAK && it.replicated != false && (it.ciLow == null || it.directionSettled) }
             .groupBy { setOf(it.x.key, it.y.key) }.values.map { g -> g.maxBy { abs(it.rho) - it.lag * 0.01 } }
             .sortedByDescending { abs(it.rho) * (if (it.confidence == Confidence.SOLID) 1.0 else 0.75) * (if (it.x.phase == Phase.DAY && it.y.phase == Phase.MORNING) 1.25 else 1.0) }
         // Variety: at most two findings per cause and two per outcome.

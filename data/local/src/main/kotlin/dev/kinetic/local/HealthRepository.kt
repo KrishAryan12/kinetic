@@ -1,6 +1,7 @@
 package dev.kinetic.local
 
 import dev.kinetic.analytics.DayValue
+import dev.kinetic.analytics.IntervalMerge
 import dev.kinetic.analytics.Activity
 import dev.kinetic.analytics.ActivityMerge
 import dev.kinetic.analytics.Category
@@ -16,12 +17,14 @@ import dev.kinetic.analytics.StageSpan
 import dev.kinetic.model.HealthType
 import dev.kinetic.model.Source
 import dev.kinetic.model.TimeUtil
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -115,10 +118,13 @@ class HealthRepository(private val holder: DatabaseHolder) {
         }
     }
 
-    /** Sum of an interval type (steps, distance) over a time range; null when there are no records at all. */
+    /**
+     * Total of an interval type (steps, distance) over a time range, merged across sources so the phone and the band
+     * aren't both counted (IntervalMerge v1). Null when there are no records at all.
+     */
     fun intervalSum(type: HealthType, fromMs: Long, toMs: Long): Flow<Double?> = dao.flatMapLatest { d ->
-        d.observeSamples(type.id, fromMs, toMs).map { rows -> if (rows.isEmpty()) null else rows.sumOf { it.value } }
-    }
+        d.observeSamples(type.id, fromMs - 86_400_000L, toMs).map { rows -> IntervalMerge.total(rows.map { it.span() }, fromMs, toMs) }
+    }.flowOn(Dispatchers.Default)
 
     /** Resting heart rate median over the last 60 days and highest heart rate in the last 180 days (load inputs). */
     fun loadBaselines(): Flow<Pair<Double?, Double?>> = dao.flatMapLatest { d ->
@@ -138,14 +144,16 @@ class HealthRepository(private val holder: DatabaseHolder) {
         }
     }
 
-    /** Per-day totals for interval types (steps). Days without any record are null, not 0. */
+    /** Per-day totals for interval types (steps), merged across sources. Days without any record are null, not 0. */
     fun dailySum(type: HealthType, days: Int, end: LocalDate = today()): Flow<List<DayValue>> = dao.flatMapLatest { d ->
         val from = end.minusDays(days - 1L)
-        d.observeDailySums(type.id, dayStartMs(from) - 86_400_000L).map { rows ->
-            val by = rows.associate { it.day to it.total }
+        d.observeSamples(type.id, dayStartMs(from) - 86_400_000L, dayStartMs(end.plusDays(1)) + 86_400_000L).map { rows ->
+            val by = IntervalMerge.perDay(rows.map { it.span() })
             (from.toEpochDay()..end.toEpochDay()).map { DayValue(it, by[it]) }
         }
-    }
+    }.flowOn(Dispatchers.Default)
+
+    private fun SampleEntity.span() = IntervalMerge.Span(startMs, endMs, value, source, offsetSec)
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }

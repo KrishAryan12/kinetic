@@ -39,7 +39,7 @@ object Explore {
     fun analyze(inputs: ExploreInputs, muted: Set<InsightType> = emptySet(), dismissed: Set<String> = emptySet()): ExploreResult {
         val m = DayMatrixBuilder.build(inputs)
         val rel = Relations.all(m)
-        val findings = Relations.findings(rel)
+        val findings = Relations.findings(Relations.focused(m))
         val cps = listOf("rhr", "hrv", "sleep_min", "resp", "steps", "bedtime").mapNotNull { k -> m.col(k)?.let { ChangePoints.find(k, m.days, it) } }
         val periods = m.features.filter { !it.binary }.mapNotNull { f -> m.col(f.key)?.let { Periods.compare(f.key, it) } }
         val load = m.col("load") ?: List(m.n) { null }
@@ -80,7 +80,7 @@ object Explore {
         }
         r.findings.firstOrNull()?.let { f ->
             out += Insight("rel-${f.x.key}-${f.y.key}-${f.lag}", InsightType.RELATION, "${f.x.label} and ${f.y.inline}",
-                f.sentence() + " ρ = ${"%.2f".format(f.rho)}, ${f.n} days.", if (f.x.binary) "days without the tag" else "your lower-${f.x.inline} days",
+                f.sentence() + " Effect " + f.effectText() + ", ρ = ${"%.2f".format(f.rho)}, ${f.n} days" + (if (f.replicated == true) ", seen in both halves of your data." else "."), if (f.x.binary) "days without the tag" else "your lower-${f.x.inline} days",
                 "${f.confidence.label} (q = ${"%.3f".format(f.q)})", null)
         }
         r.jetlagMin?.takeIf { it >= 60 }?.let { j ->

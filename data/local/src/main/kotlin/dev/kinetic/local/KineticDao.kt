@@ -90,10 +90,6 @@ interface KineticDao {
     @Query("SELECT * FROM minute_agg WHERE type = :type AND minuteStartMs >= :fromMs AND minuteStartMs < :toMs ORDER BY minuteStartMs")
     fun observeAggs(type: String, fromMs: Long, toMs: Long): Flow<List<MinuteAggEntity>>
 
-    /** Per local day sums of an interval type (steps, distance), using each row's own UTC offset. */
-    @Query("SELECT (startMs / 1000 + offsetSec) / 86400 AS day, SUM(value) AS total FROM sample WHERE type = :type AND startMs >= :fromMs GROUP BY day ORDER BY day")
-    fun observeDailySums(type: String, fromMs: Long): Flow<List<DaySum>>
-
     @Query("SELECT MAX(finishedMs) FROM sync_run")
     fun observeLastSync(): Flow<Long?>
 

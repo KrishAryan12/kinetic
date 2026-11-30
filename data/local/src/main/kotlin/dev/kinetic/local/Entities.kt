@@ -106,7 +106,6 @@ data class TypeStat(val type: String, val count: Int, val oldestMs: Long?, val n
 
 data class TypeDay(val type: String, val day: Long)
 
-data class DaySum(val day: Long, val total: Double)
 
 /**
  * Something the user logged in Kinetic (activity, meal, water). Lives only on the phone unless write-back is on;

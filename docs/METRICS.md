@@ -113,6 +113,43 @@ Tested in `ExploreTest`:
 On 120 days of fake data, `RepositoryFakeDataTest` finds the planted demo effects. Badminton the day before is
 followed by resting HR +2.5 bpm and HRV -5 ms the next morning. The run takes about 0.6 s on a laptop JVM.
 
+## Relations engine v2 (`Relations.focused`): the findings on Explore and in reports
+
+v1 (above) still powers the Links browser. v2 decides what is shown as a finding, because v1's 12,000-odd tests at
+lags up to 7 days let slow trends and chance through:
+
+- **Focused family.** Causes are things you do (activity, food and water, tags, calendar, bedtime, last night's sleep).
+  Outcomes are how you recover and sleep (recovery, HRV, resting HR, breathing, sleep, efficiency, deep, REM,
+  awakenings). Lags are plausible ones only: day -> next one or two mornings, bedtime -> that night or the next.
+  That is roughly 30x fewer tests, so Benjamini-Hochberg keeps real effects.
+- **Detrending.** After the weekday adjustment, each value has the median of its +-10 neighbouring days subtracted.
+  Two series that merely drift together (fitness building, a season changing) no longer look linked.
+- **Split-half replication.** rho is recomputed on the first and second halves of the paired days. A finding must have
+  the same sign and |rho| >= 0.15 in both halves; otherwise it is at most "suggestive" and never shown as a finding.
+- **Effect with a range.** The high-third minus low-third difference (yes minus no for tags) gets an 80 % percentile
+  bootstrap interval (400 resamples, seeded, so it is the same every run). Findings need an interval that excludes
+  zero. Shown as, for example, "HRV -8 ms (-12 to -4)".
+
+Tested in `RelationsV2Test`: a planted next-morning effect is found and replicated with a negative range, and two
+series sharing only a trend (v1 calls it solid) produce no v2 finding.
+
+## IntervalMerge v1 (`analytics/IntervalMerge.kt`): steps and distance totals
+
+Google Health stores one record stream per source. When the phone and the band both count steps, their records
+overlap, and a plain sum counts the same walk twice. v0.9 did exactly that (13,885 steps shown against 6,905 in Google
+Health). v1 merges the sources the way Google's own app does:
+
+1. Each source's records are split into **layers** of non-overlapping intervals. A source that re-reports a span at a
+   different granularity becomes a second layer, not an addition.
+2. Each layer spreads every record's value over the minutes it covers, in proportion to the overlap.
+3. Each minute takes the **largest** value among all layers of all sources; the day total is the sum of those minutes.
+   Range edges that cut a minute take a proportional share.
+
+So a minute seen by both devices counts once, and a minute only the phone saw (band off the wrist) still counts.
+Local days use the offset of the record each minute came from. No records means missing, never zero.
+Used for: Today steps, metric detail, Explore, reports, activity detail (steps, distance) and the widget.
+Tested in `IntervalMergeTest`.
+
 ## Training load (`Load`)
 - **Banister TRIMP:** minutes × HRr × 0.64·e^(1.92·HRr), where HRr is the reserve fraction at average HR. Uses the
   male coefficients because sex isn't asked (see ASSUMPTIONS).
