@@ -12,6 +12,7 @@ your sleep and HRV, and keeps your data on your phone.
 [![Compose](https://img.shields.io/badge/Jetpack_Compose-Noir-0E0E10?style=for-the-badge&logo=jetpackcompose&logoColor=E6CF9F)](docs/DESIGN.md)
 [![Tests](https://img.shields.io/badge/tests-144_passing-0E0E10?style=for-the-badge&logo=checkmarx&logoColor=6ED9B4)](#tests)
 [![Privacy](https://img.shields.io/badge/data-never_leaves_the_phone-0E0E10?style=for-the-badge&logo=letsencrypt&logoColor=E6CF9F)](#privacy)
+[![CI](https://img.shields.io/github/actions/workflow/status/KrishAryan12/kinetic/ci.yml?branch=main&style=for-the-badge&label=CI&color=0E0E10)](https://github.com/KrishAryan12/kinetic/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-0E0E10?style=for-the-badge&logoColor=E6CF9F)](LICENSE)
 
 <br />

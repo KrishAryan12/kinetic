@@ -10,6 +10,11 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
   distance now go through IntervalMerge v1, which spreads each record across its minutes and keeps the highest source
   per minute, so overlapping sources count once. Applies to Today, metric detail, Explore, reports and the widget.
 - The widget only refreshed while Today was on screen. It is now rebuilt from the database after every sync.
+- The widget showed "Can't load widget": its dividers used a view class home-screen widgets don't allow.
+- Sluggishness after a sync: each one-minute live sync re-merged months of step records. Daily totals are now cached
+  per day and only re-merged when that day's data changes.
+- The back swipe shrank the screen over the previous one. It now slides the screen away with your finger, opaque,
+  with the previous screen beneath.
 ### Added
 - **Heart now** on Today: the latest synced heart rate, its age, a label against your resting rate, today's range and
   the last three hours as a trace. **Energy** card: food in vs energy out, with the balance so far.
@@ -24,6 +29,7 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 - **Relations v2:** weekday-adjusted and detrended, must replicate in both halves of your history, and comes with an
   80 % bootstrap range on the effect. Explore cards lead with the effect and its range.
 - Daily step goal setting.
+- Steps, latest heart rate and calories burned at a glance on Today, above the fold.
 - Brand intro on cold start, depth transitions between screens, fade-through between tabs, predictive back.
 ### Changed
 - **Noir v4 palette:** one champagne accent and quiet tonal data colours instead of a different hue per metric.
