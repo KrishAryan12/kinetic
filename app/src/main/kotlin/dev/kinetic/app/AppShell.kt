@@ -132,6 +132,9 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
             exitTransition = { if (isTab(initialState.destination.route) && isTab(targetState.destination.route)) Transitions.fadeThroughOut(reduced) else Transitions.depthExit(reduced) },
             popEnterTransition = { Transitions.depthPopEnter(reduced) },
             popExitTransition = { Transitions.depthPopExit(reduced) },
+            // The swipe gesture has its own hooks; left unset, Navigation falls back to its stock shrink effect.
+            predictivePopEnterTransition = { edge -> Transitions.gesturePopEnter(reduced, edge == androidx.activity.BackEventCompat.EDGE_RIGHT) },
+            predictivePopExitTransition = { edge -> Transitions.gesturePopExit(reduced, edge == androidx.activity.BackEventCompat.EDGE_RIGHT) },
         ) {
             screen(Tab.TODAY.route) { TodayRoute(todayNav) }
             screen(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }

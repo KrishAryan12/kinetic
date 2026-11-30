@@ -31,11 +31,20 @@ object Transitions {
     fun depthExit(reduced: Boolean): ExitTransition = if (reduced) ExitTransition.None else
         fadeOut(tween(180, easing = Accelerate)) + scaleOut(tween(420, easing = Motion.Emphasized), targetScale = 1.05f)
 
-    fun depthPopEnter(reduced: Boolean): EnterTransition = if (reduced) EnterTransition.None else
-        slideInHorizontally(tween(360, easing = Standard)) { -it / 5 } + fadeIn(tween(360, easing = Standard), initialAlpha = 0.6f)
+    /** [fromRight] = the back swipe started at the right edge, so the screen leaves to the left. */
+    fun depthPopEnter(reduced: Boolean, fromRight: Boolean = false): EnterTransition = if (reduced) EnterTransition.None else
+        slideInHorizontally(tween(360, easing = Standard)) { if (fromRight) it / 5 else -it / 5 } + fadeIn(tween(360, easing = Standard), initialAlpha = 0.6f)
 
-    fun depthPopExit(reduced: Boolean): ExitTransition = if (reduced) ExitTransition.None else
-        slideOutHorizontally(tween(360, easing = Standard)) { it }
+    fun depthPopExit(reduced: Boolean, fromRight: Boolean = false): ExitTransition = if (reduced) ExitTransition.None else
+        slideOutHorizontally(tween(360, easing = Standard)) { if (fromRight) -it else it }
+
+    // The predictive-back gesture scrubs these by finger progress, so they're linear: the screen tracks the finger.
+    fun gesturePopEnter(reduced: Boolean, fromRight: Boolean): EnterTransition = if (reduced) EnterTransition.None else
+        slideInHorizontally(tween(360, easing = androidx.compose.animation.core.LinearEasing)) { if (fromRight) it / 5 else -it / 5 } +
+            fadeIn(tween(360, easing = androidx.compose.animation.core.LinearEasing), initialAlpha = 0.6f)
+
+    fun gesturePopExit(reduced: Boolean, fromRight: Boolean): ExitTransition = if (reduced) ExitTransition.None else
+        slideOutHorizontally(tween(360, easing = androidx.compose.animation.core.LinearEasing)) { if (fromRight) -it else it }
 
     fun fadeThroughIn(reduced: Boolean): EnterTransition = if (reduced) EnterTransition.None else
         fadeIn(tween(220, delayMillis = 90, easing = Standard)) + scaleIn(tween(320, delayMillis = 90, easing = Motion.Emphasized), initialScale = 0.97f)
