@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>Kinetic: launch film</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<script src="rms.js"></script>
+<style>
+  :root {
+    --canvas: #060607; --surface: #0E0E10; --raised: #141417; --high: #1C1C20;
+    --line: rgba(255,255,255,0.07); --line2: rgba(255,255,255,0.13);
+    --ink: #F6F2EA; --dim: #A8A49C; --faint: #8A877F;
+    --acc: #E6CF9F; --accHi: #F7EBCF; --accDeep: #B8955A;
+    --rec: #6ED9B4; --sleep: #9DA6F5; --strain: #F59A72; --food: #E9C878; --heart: #F27A8A;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--ink);
+    font-family: system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .clip { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--canvas); }
+
+  /* ---------- background (untimed) ---------- */
+  #bg { position: absolute; inset: 0; }
+  #glowA { position: absolute; width: 1500px; height: 1500px; left: 620px; top: -520px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(230,207,159,0.16), rgba(230,207,159,0.04) 55%, transparent 72%); }
+  #glowB { position: absolute; width: 1200px; height: 1200px; left: -420px; top: 380px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(110,217,180,0.07), transparent 70%); }
+  #grain { position: absolute; inset: 0;
+    background-image: repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 3px); }
+  #vignette { position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(0,0,0,0.75) 100%); }
+
+  .eyebrow { font-size: 15px; letter-spacing: 4px; text-transform: uppercase; font-weight: 600; color: var(--acc); }
+
+  /* ---------- scene 1: hook ---------- */
+  #s-hook { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #hook-mark { width: 260px; height: 260px; }
+  #hook-line { margin-top: 56px; font-size: 76px; font-weight: 300; letter-spacing: -1.5px; color: var(--ink); }
+  #hook-line em { font-style: normal; color: var(--acc); }
+
+  /* ---------- copy column ---------- */
+  #s-copy { }
+  .cap { position: absolute; left: 180px; top: 330px; width: 900px; }
+  .cap .num { font-size: 15px; letter-spacing: 4px; color: var(--faint); font-weight: 600; }
+  .cap .eyebrow { margin-top: 14px; }
+  .cap h2 { margin: 26px 0 0; font-size: 88px; line-height: 1.02; font-weight: 300; letter-spacing: -2.5px; color: var(--ink); }
+  .cap p { margin: 30px 0 0; font-size: 30px; line-height: 1.4; color: var(--dim); font-weight: 400; width: 640px; }
+  .rule { width: 72px; height: 2px; margin-top: 34px; background: linear-gradient(90deg, var(--accHi), var(--accDeep)); }
+  #chapters { position: absolute; left: 180px; top: 900px; display: flex; gap: 14px; }
+  .chap { width: 64px; height: 3px; background: var(--line2); border-radius: 2px; position: relative; overflow: hidden; }
+  .chap i { position: absolute; inset: 0; background: var(--acc); transform-origin: left center; }
+  #wordsmall { position: absolute; left: 180px; top: 150px; display: flex; align-items: center; gap: 16px; }
+  #wordsmall svg { width: 40px; height: 40px; }
+  #wordsmall span { font-size: 18px; letter-spacing: 7px; font-weight: 600; color: var(--ink); }
+
+  /* ---------- phone ---------- */
+  #s-phone { }
+  #phone { position: absolute; left: 1150px; top: 95px; width: 440px; height: 890px; border-radius: 68px;
+    background: linear-gradient(160deg, #2a2a2e, #0c0c0e 40%, #1a1a1d); padding: 12px; }
+  #rim { position: absolute; inset: -2px; border-radius: 70px; border: 1.5px solid rgba(230,207,159,0.5); opacity: 0.3; }
+  #phoneGlow { position: absolute; left: -120px; top: -60px; width: 680px; height: 1010px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(230,207,159,0.18), transparent 70%); }
+  #screen { position: relative; width: 416px; height: 866px; border-radius: 57px; background: var(--canvas);
+    overflow: hidden; border: 1px solid rgba(255,255,255,0.05); }
+  #island { position: absolute; left: 172px; top: 16px; width: 72px; height: 22px; border-radius: 12px; background: #000; z-index: 5; }
+  .status { position: absolute; left: 0; right: 0; top: 14px; padding: 0 38px; display: flex; justify-content: space-between;
+    font-size: 15px; font-weight: 600; color: var(--ink); z-index: 4; }
+  .scr { position: absolute; inset: 0; padding: 64px 26px 26px; }
+  .scr .eb { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; font-weight: 600; color: var(--dim); }
+  .scr .ttl { font-size: 32px; font-weight: 400; color: var(--ink); margin-top: 6px; letter-spacing: -0.5px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; position: relative; overflow: hidden; }
+  .card::before { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.14), transparent); }
+
+  /* today */
+  #ringWrap { position: relative; width: 268px; height: 268px; margin: 22px auto 0; }
+  #ringWrap svg { position: absolute; inset: 0; }
+  #ringCenter { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #ringNum { font-size: 92px; font-weight: 200; letter-spacing: -3px; line-height: 1; font-variant-numeric: tabular-nums; }
+  #ringLab { font-size: 11px; letter-spacing: 2px; color: var(--dim); font-weight: 600; margin-top: 4px; }
+  #band { margin: 10px auto 0; width: max-content; padding: 7px 14px; border-radius: 99px; font-size: 11px; letter-spacing: 2px; font-weight: 700;
+    color: var(--rec); background: rgba(110,217,180,0.09); border: 1px solid rgba(110,217,180,0.25); }
+  #stats { display: flex; gap: 10px; margin-top: 20px; }
+  .stat { flex: 1; padding: 14px 14px 16px; }
+  .stat .k { font-size: 10px; letter-spacing: 1.6px; font-weight: 700; }
+  .stat .v { font-size: 30px; font-weight: 300; margin-top: 8px; letter-spacing: -0.5px; }
+  .stat .v small { font-size: 13px; color: var(--dim); margin-left: 3px; letter-spacing: 0; }
+  .stat .d { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  #brief { margin-top: 12px; padding: 16px 18px; display: flex; gap: 12px; }
+  #brief .sp { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+  #brief div { font-size: 14px; line-height: 1.45; color: var(--dim); }
+  #brief b { color: var(--ink); font-weight: 500; }
+
+  /* explore */
+  #find { margin-top: 20px; padding: 20px; }
+  #find .tag { font-size: 10px; letter-spacing: 1.8px; font-weight: 700; color: var(--strain); }
+  #find .q { font-size: 19px; line-height: 1.35; margin-top: 10px; color: var(--ink); }
+  #find .big { display: flex; align-items: baseline; gap: 10px; margin-top: 10px; }
+  #find .big span { font-size: 54px; font-weight: 200; color: var(--strain); letter-spacing: -1.5px; }
+  #find .big small { font-size: 13px; color: var(--dim); }
+  #plot { display: block; margin-top: 8px; }
+  #find .meta { font-size: 12px; color: var(--faint); margin-top: 6px; }
+  .mini { margin-top: 10px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+  .mini .t { font-size: 14px; color: var(--ink); }
+  .mini .t small { display: block; font-size: 11px; color: var(--faint); margin-top: 3px; }
+  .mini .n { font-size: 20px; font-weight: 300; }
+
+  /* meal */
+  #plateBox { position: relative; height: 300px; margin-top: 18px; border-radius: 22px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 40%, #2b2219, #120e0b 75%); border: 1px solid var(--line); }
+  #plate { position: absolute; left: 68px; top: 22px; width: 256px; height: 256px; border-radius: 50%;
+    background: radial-gradient(circle at 45% 40%, #efe9df, #c9c1b4 62%, #9d968b 70%, #e8e2d8 72%, #b7b0a5 100%);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .food { position: absolute; border-radius: 50%; }
+  #dal { left: 30px; top: 40px; width: 100px; height: 100px;
+    background: radial-gradient(circle at 40% 35%, #f5c451, #d99a1e 60%, #a8700f); box-shadow: inset 0 0 0 6px #d6cfc3; }
+  #rice { left: 120px; top: 70px; width: 110px; height: 110px;
+    background: radial-gradient(circle at 40% 35%, #fffaf0, #ece2cd 60%, #d4c7aa); }
+  #roti { left: 48px; top: 140px; width: 96px; height: 96px;
+    background: radial-gradient(circle at 40% 40%, #e3b77a, #b98447 55%, #8a5a2b); }
+  #scan { position: absolute; left: 0; right: 0; height: 3px; top: 0;
+    background: linear-gradient(90deg, transparent, var(--accHi), transparent); box-shadow: 0 0 24px 6px rgba(230,207,159,0.45); }
+  .box { position: absolute; border: 1.5px solid rgba(247,235,207,0.8); border-radius: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 13px 16px; margin-top: 8px; }
+  .row .nm { font-size: 16px; color: var(--ink); }
+  .row .nm small { display: block; font-size: 11px; color: var(--faint); margin-top: 2px; }
+  .row .kc { font-size: 18px; font-weight: 300; color: var(--food); }
+  #confirm { margin-top: 12px; padding: 15px; border-radius: 99px; text-align: center; font-size: 15px; font-weight: 600; letter-spacing: 0.5px;
+    color: #1a1408; background: linear-gradient(135deg, var(--accHi), var(--acc) 50%, var(--accDeep)); }
+
+  /* live */
+  #liveTop { display: flex; justify-content: space-between; align-items: center; }
+  #liveDot { display: flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 2px; font-weight: 700; color: var(--heart); }
+  #liveDot i { width: 8px; height: 8px; border-radius: 50%; background: var(--heart); display: block; }
+  #bpmBox { margin-top: 64px; display: flex; flex-direction: column; align-items: center; }
+  #bpm { font-size: 168px; font-weight: 200; letter-spacing: -6px; line-height: 1; color: var(--strain); font-variant-numeric: tabular-nums; }
+  #bpmLab { font-size: 12px; letter-spacing: 3px; color: var(--dim); font-weight: 700; margin-top: 10px; }
+  #trace { display: block; margin: 36px auto 0; }
+  #zones { display: flex; gap: 6px; margin-top: 30px; height: 64px; align-items: flex-end; }
+  .z { flex: 1; border-radius: 6px; }
+  #zoneLab { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: 8px; letter-spacing: 1px; }
+  #liveStats { display: flex; gap: 10px; margin-top: 20px; }
+  #liveStats .stat .v { font-size: 24px; }
+
+  /* ---------- outro ---------- */
+  #s-outro { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #outLine { font-size: 84px; font-weight: 300; letter-spacing: -2px; color: var(--ink); text-align: center; }
+  #outLock { position: absolute; left: 0; right: 0; top: 330px; display: flex; flex-direction: column; align-items: center; }
+  #outMark { width: 210px; height: 210px; }
+  #outWord { margin-top: 40px; font-size: 64px; letter-spacing: 26px; font-weight: 500; padding-left: 26px;
+    background: linear-gradient(180deg, var(--accHi), var(--acc) 55%, var(--accDeep)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #outSub { margin-top: 26px; font-size: 26px; color: var(--dim); letter-spacing: 1px; }
+  #outFoot { margin-top: 18px; font-size: 15px; letter-spacing: 4px; color: var(--faint); font-weight: 600; text-transform: uppercase; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="kinetic-brag" data-start="0" data-width="1920" data-height="1080" data-duration="24" data-fps="30">
+
+  <div id="bg">
+    <div id="glowA"></div>
+    <div id="glowB"></div>
+    <div id="grain"></div>
+    <div id="vignette"></div>
+  </div>
+
+  <!-- Brand mark geometry is the app's launcher foreground (ic_launcher_foreground.xml) -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <linearGradient id="champ" x1="34" y1="30" x2="76" y2="76" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#F7EBCF" /><stop offset="0.5" stop-color="#E6CF9F" /><stop offset="1" stop-color="#B8955A" />
+      </linearGradient>
+      <linearGradient id="champR" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#F7EBCF" /><stop offset="0.5" stop-color="#E6CF9F" /><stop offset="1" stop-color="#B8955A" />
+      </linearGradient>
+      <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" /></filter>
+    </defs>
+  </svg>
+
+  <!-- ===== Scene 1: hook ===== -->
+  <section id="s-hook" class="clip" data-start="0" data-duration="3.6" data-track-index="1">
+    <div id="hookInner" style="display:flex;flex-direction:column;align-items:center">
+      <svg id="hook-mark" viewBox="28 28 52 52">
+        <path id="hTrack" d="M54,32a22,22 0,1 1,-0.01 0z" stroke="rgba(255,255,255,0.08)" stroke-width="3.2" fill="none" />
+        <path id="hGlow" d="M37.15,68.14A22,22 0,1 1,70.85 68.14" stroke="url(#champ)" stroke-width="5" stroke-linecap="round" fill="none" filter="url(#soft)" opacity="0.6" pathLength="100" stroke-dasharray="100 120" stroke-dashoffset="110" />
+        <path id="hRing" d="M37.15,68.14A22,22 0,1 1,70.85 68.14" stroke="url(#champ)" stroke-width="3.2" stroke-linecap="round" fill="none" pathLength="100" stroke-dasharray="100 120" stroke-dashoffset="110" />
+        <path id="hBeat" d="M39,55.5L46.5,55.5L49.8,46.5L55.2,63L58.6,53.5L69,53.5" stroke="#F6F2EA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" pathLength="100" stroke-dasharray="100 120" stroke-dashoffset="110" />
+      </svg>
+      <div id="hook-line">Your body, <em>read closely.</em></div>
+    </div>
+  </section>
+
+  <!-- ===== Copy column (scenes 2–5) ===== -->
+  <section id="s-copy" class="clip" data-start="3.27" data-duration="15.95" data-track-index="2">
+    <div id="wordsmall">
+      <svg viewBox="28 28 52 52">
+        <path d="M54,32a22,22 0,1 1,-0.01 0z" stroke="rgba(255,255,255,0.1)" stroke-width="3.6" fill="none" />
+        <path d="M37.15,68.14A22,22 0,1 1,70.85 68.14" stroke="url(#champ)" stroke-width="3.6" stroke-linecap="round" fill="none" />
+        <path d="M39,55.5L46.5,55.5L49.8,46.5L55.2,63L58.6,53.5L69,53.5" stroke="#F6F2EA" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      </svg>
+      <span>KINETIC</span>
+    </div>
+    <div class="cap" id="cap1">
+      <div class="num">01 / 04</div><div class="eyebrow">Recovery</div>
+      <h2>Recovery, explained.</h2><div class="rule"></div>
+      <p>Every score shows its working, against your own baseline.</p>
+    </div>
+    <div class="cap" id="cap2">
+      <div class="num">02 / 04</div><div class="eyebrow">Links</div>
+      <h2>It finds what moves you.</h2><div class="rule"></div>
+      <p>Patterns from your own days, controlled for yesterday's load.</p>
+    </div>
+    <div class="cap" id="cap3">
+      <div class="num">03 / 04</div><div class="eyebrow">Food</div>
+      <h2>Snap a meal.</h2><div class="rule"></div>
+      <p>On-device AI names it. You confirm.</p>
+    </div>
+    <div class="cap" id="cap4">
+      <div class="num">04 / 04</div><div class="eyebrow">Live</div>
+      <h2>Live heart rate.</h2><div class="rule"></div>
+      <p>From your band, with zones.</p>
+    </div>
+    <div id="chapters">
+      <div class="chap"><i id="ch1"></i></div><div class="chap"><i id="ch2"></i></div>
+      <div class="chap"><i id="ch3"></i></div><div class="chap"><i id="ch4"></i></div>
+    </div>
+  </section>
+
+  <!-- ===== Phone (scenes 2–5) ===== -->
+  <section id="s-phone" class="clip" data-start="3.27" data-duration="16.4" data-track-index="3">
+    <div id="phoneRig" style="position:absolute;inset:0">
+      <div id="phoneGlow" style="position:absolute;left:1030px;top:30px"></div>
+      <div id="phone">
+        <div id="rim"></div>
+        <div id="screen" data-layout-ignore>
+          <div id="island"></div>
+          <div class="status"><span>9:41</span><span>●●● 92%</span></div>
+
+          <!-- Today -->
+          <div class="scr" id="scrToday">
+            <div class="eb">Sunday 30 Nov · <span style="color:var(--rec)">● synced</span></div>
+            <div class="ttl">Today</div>
+            <div id="ringWrap">
+              <svg viewBox="0 0 268 268" width="268" height="268">
+                <g id="ticks"></g>
+                <path id="rTrack" d="" stroke="rgba(255,255,255,0.07)" stroke-width="10" fill="none" stroke-linecap="round" />
+                <path id="rArc" d="" stroke="url(#champR)" stroke-width="10" fill="none" stroke-linecap="round" pathLength="100" stroke-dasharray="100 120" stroke-dashoffset="110" />
+                <circle id="rTip" r="7" fill="#F7EBCF" />
+              </svg>
+              <div id="ringCenter"><div id="ringNum">0</div><div id="ringLab">RECOVERY</div></div>
+            </div>
+            <div id="band">ABOVE YOUR BASELINE</div>
+            <div id="stats">
+              <div class="card stat" id="st1"><div class="k" style="color:var(--sleep)">SLEEP</div><div class="v">7:42<small>h</small></div><div class="d">+24 min vs need</div></div>
+              <div class="card stat" id="st2"><div class="k" style="color:var(--rec)">HRV</div><div class="v">52<small>ms</small></div><div class="d">+6 vs 30-day</div></div>
+              <div class="card stat" id="st3"><div class="k" style="color:var(--heart)">RESTING</div><div class="v">54<small>bpm</small></div><div class="d">−2 vs 30-day</div></div>
+            </div>
+            <div class="card" id="brief">
+              <svg class="sp" viewBox="0 0 24 24"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z" fill="#E6CF9F" /></svg>
+              <div><b>Good day to push.</b> Tap any number for why.</div>
+            </div>
+          </div>
+
+          <!-- Explore -->
+          <div class="scr" id="scrExplore">
+            <div class="eb">Patterns in your data</div>
+            <div class="ttl">Explore</div>
+            <div class="card" id="find">
+              <div class="tag">STRONG LINK · 41 DAYS</div>
+              <div class="q">Badminton after 21:00 → HRV next morning</div>
+              <div class="big"><span>−8 ms</span><small>on average</small></div>
+              <svg id="plot" width="322" height="150" viewBox="0 0 322 150">
+                <line x1="0" y1="149" x2="322" y2="149" stroke="rgba(255,255,255,0.08)" />
+                <line x1="0" y1="75" x2="322" y2="75" stroke="rgba(255,255,255,0.04)" />
+                <g id="dots"></g>
+                <path id="trend" d="M10,38 L312,118" stroke="#F59A72" stroke-width="2.5" stroke-linecap="round" fill="none" pathLength="100" stroke-dasharray="100 120" stroke-dashoffset="110" />
+              </svg>
+              <div class="meta">ρ −0.52 · controlled for prior-day load</div>
+            </div>
+            <div class="card mini" id="mini1"><div class="t">Caffeine after 15:00<small>→ sleep that night</small></div><div class="n" style="color:var(--sleep)">−19 min</div></div>
+            <div class="card mini" id="mini2"><div class="t">Steps over 9,000<small>→ resting HR next day</small></div><div class="n" style="color:var(--rec)">−2 bpm</div></div>
+          </div>
+
+          <!-- Meal -->
+          <div class="scr" id="scrMeal">
+            <div class="eb">Log · Meal photo</div>
+            <div class="ttl">Lunch</div>
+            <div id="plateBox">
+              <div id="plate">
+                <div class="food" id="dal"></div><div class="food" id="rice"></div><div class="food" id="roti"></div>
+              </div>
+              <div class="box" id="bx1" style="left:94px;top:58px;width:110px;height:110px"></div>
+              <div class="box" id="bx2" style="left:184px;top:88px;width:120px;height:120px"></div>
+              <div class="box" id="bx3" style="left:112px;top:158px;width:106px;height:106px"></div>
+              <div id="scan"></div>
+            </div>
+            <div class="card row" id="m1"><div class="nm">Dal tadka<small>1 bowl · 92% sure</small></div><div class="kc">180 kcal</div></div>
+            <div class="card row" id="m2"><div class="nm">Jeera rice<small>1 cup · 88% sure</small></div><div class="kc">240 kcal</div></div>
+            <div class="card row" id="m3"><div class="nm">Roti ×2<small>2 pieces · 95% sure</small></div><div class="kc">210 kcal</div></div>
+            <div id="confirm">Confirmed · 630 kcal</div>
+          </div>
+
+          <!-- Live -->
+          <div class="scr" id="scrLive">
+            <div id="liveTop"><div><div class="eb">Live · Fitbit Air</div><div class="ttl">Badminton</div></div>
+              <div id="liveDot"><i id="ldot"></i>LIVE</div></div>
+            <div id="bpmBox"><div id="bpm">136</div><div id="bpmLab">BPM · ZONE 4</div></div>
+            <svg id="trace" width="364" height="70" viewBox="0 0 364 70">
+              <path id="tracePath" d="" stroke="#F59A72" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round" pathLength="100" stroke-dasharray="100 120" stroke-dashoffset="110" />
+            </svg>
+            <div id="zones">
+              <div class="z" style="height:18%;background:#3a3a40"></div>
+              <div class="z" style="height:34%;background:var(--sleep)"></div>
+              <div class="z" style="height:58%;background:var(--rec)"></div>
+              <div class="z" style="height:100%;background:var(--strain)"></div>
+              <div class="z" style="height:26%;background:var(--heart)"></div>
+            </div>
+            <div id="zoneLab"><span>Z1</span><span>Z2</span><span>Z3</span><span>Z4</span><span>Z5</span></div>
+            <div id="liveStats">
+              <div class="card stat"><div class="k" style="color:var(--dim)">TIME</div><div class="v">12:48</div></div>
+              <div class="card stat"><div class="k" style="color:var(--dim)">AVG</div><div class="v">131</div></div>
+              <div class="card stat"><div class="k" style="color:var(--dim)">PEAK</div><div class="v">158</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Scene 6: outro ===== -->
+  <section id="s-outro" class="clip" data-start="18.7" data-duration="5.3" data-track-index="4">
+    <div id="outLineWrap" style="position:absolute;left:0;right:0;top:470px;display:flex;justify-content:center">
+      <div id="outLine">Everything stays on <span style="color:var(--acc)">your phone.</span></div>
+    </div>
+    <div id="outLock">
+      <svg id="outMark" viewBox="28 28 52 52">
+        <path d="M54,32a22,22 0,1 1,-0.01 0z" stroke="rgba(255,255,255,0.08)" stroke-width="3.2" fill="none" />
+        <path d="M37.15,68.14A22,22 0,1 1,70.85 68.14" stroke="url(#champ)" stroke-width="5" stroke-linecap="round" fill="none" filter="url(#soft)" opacity="0.55" />
+        <path id="oRing" d="M37.15,68.14A22,22 0,1 1,70.85 68.14" stroke="url(#champ)" stroke-width="3.2" stroke-linecap="round" fill="none" pathLength="100" stroke-dasharray="100 120" stroke-dashoffset="110" />
+        <path id="oBeat" d="M39,55.5L46.5,55.5L49.8,46.5L55.2,63L58.6,53.5L69,53.5" stroke="#F6F2EA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none" pathLength="100" stroke-dasharray="100 120" stroke-dashoffset="110" />
+      </svg>
+      <div id="outWord">KINETIC</div>
+      <div id="outSub">Your body, read closely. Private by design.</div>
+      <div id="outFoot">Pixel 10 · Fitbit Air · Android</div>
+    </div>
+  </section>
+
+  <!-- ===== Audio ===== -->
+  <audio id="music-bed" src="assets/music/happy-beats-business-moves-vol-12-by-ende-dot-app.mp3" data-start="0" data-duration="24" data-track-index="10"
+    data-automation='{"version":1,"lanes":[{"target":"volume","points":[{"t":0,"v":0},{"t":0.8,"v":0.34},{"t":21.7,"v":0.34},{"t":23.9,"v":0}]}]}'></audio>
+  <audio id="sfx-hook" src="assets/sfx/impact/impactSoft_medium_001.ogg" data-start="1.55" data-duration="0.19" data-track-index="11" data-volume="0.6"></audio>
+  <audio id="sfx-m1" src="assets/sfx/interface/drop_001.ogg" data-start="14.18" data-duration="0.11" data-track-index="12" data-volume="0.5"></audio>
+  <audio id="sfx-m2" src="assets/sfx/interface/drop_002.ogg" data-start="14.71" data-duration="0.19" data-track-index="13" data-volume="0.5"></audio>
+  <audio id="sfx-m3" src="assets/sfx/interface/drop_001.ogg" data-start="15.27" data-duration="0.11" data-track-index="14" data-volume="0.5"></audio>
+  <audio id="sfx-bell" src="assets/sfx/impact/impactBell_heavy_000.ogg" data-start="21.26" data-duration="1.48" data-track-index="15" data-volume="0.55"></audio>
+</div>
+
+<script>
+(function () {
+  var NS = "http://www.w3.org/2000/svg";
+
+  // ---- static geometry (computed once at setup, never at tween time) ----
+  // Recovery ring: 270-degree gauge, gap at the bottom, like ArcGauge.
+  var cx = 134, cy = 134, R = 112, a0 = 135, sweep = 270;
+  function pt(deg, r) { var t = deg * Math.PI / 180; return [cx + r * Math.cos(t), cy + r * Math.sin(t)]; }
+  var p0 = pt(a0, R), p1 = pt(a0 + sweep, R);
+  var arcD = "M" + p0[0].toFixed(2) + "," + p0[1].toFixed(2) + " A" + R + "," + R + " 0 1 1 " + p1[0].toFixed(2) + "," + p1[1].toFixed(2);
+  document.getElementById("rTrack").setAttribute("d", arcD);
+  document.getElementById("rArc").setAttribute("d", arcD);
+  var ticks = document.getElementById("ticks");
+  for (var i = 0; i <= 54; i++) {
+    var d = a0 + sweep * i / 54, o = pt(d, R + 16), n = pt(d, R + (i % 6 === 0 ? 24 : 20));
+    var l = document.createElementNS(NS, "line");
+    l.setAttribute("x1", o[0]); l.setAttribute("y1", o[1]); l.setAttribute("x2", n[0]); l.setAttribute("y2", n[1]);
+    l.setAttribute("stroke", i % 6 === 0 ? "rgba(255,255,255,0.22)" : "rgba(255,255,255,0.09)");
+    l.setAttribute("stroke-width", "1.5");
+    ticks.appendChild(l);
+  }
+  var tip = document.getElementById("rTip");
+  function setTip(frac) { var p = pt(a0 + sweep * frac, R); tip.setAttribute("cx", p[0]); tip.setAttribute("cy", p[1]); }
+  setTip(0);
+
+  // Scatter: deterministic pseudo-random (seeded LCG), negative trend.
+  var seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  var dots = document.getElementById("dots"), dotEls = [];
+  for (var k = 0; k < 26; k++) {
+    var x = 12 + rnd() * 298, base = 38 + (x - 10) / 302 * 80, y = base + (rnd() - 0.5) * 56;
+    y = Math.max(8, Math.min(142, y));
+    var late = k % 3 === 0;
+    var c = document.createElementNS(NS, "circle");
+    c.setAttribute("cx", x.toFixed(1)); c.setAttribute("cy", y.toFixed(1)); c.setAttribute("r", late ? 5 : 4);
+    c.setAttribute("fill", late ? "#F59A72" : "rgba(246,242,234,0.45)");
+    c.setAttribute("opacity", "0");
+    dots.appendChild(c); dotEls.push(c);
+  }
+
+  // Heart trace: a periodic QRS-like waveform.
+  var td = "M0,40";
+  for (var bx = 0; bx < 364; bx += 52) {
+    td += " L" + (bx + 18) + ",40 L" + (bx + 22) + ",34 L" + (bx + 26) + ",40 L" + (bx + 30) + ",40 L" + (bx + 33) + ",8 L" + (bx + 37) + ",60 L" + (bx + 40) + ",40 L" + (bx + 52) + ",40";
+  }
+  document.getElementById("tracePath").setAttribute("d", td);
+
+  // ---- timeline ----
+  var tl = gsap.timeline({ paused: true });
+  var E = "power3.out", EI = "power2.inOut";
+
+  // Audio-reactive: music RMS breathes the champagne background glow and the phone rim.
+  var RMS = window.RMS || [];
+  var glowA = document.getElementById("glowA"), rim = document.getElementById("rim"), pg = document.getElementById("phoneGlow");
+  var proxy = { t: 0 };
+  tl.to(proxy, { t: 24, duration: 24, ease: "none", onUpdate: function () {
+    var f = Math.min(RMS.length - 1, Math.max(0, Math.floor(proxy.t * 30)));
+    var e = RMS.length ? RMS[f] : 0.4;
+    // smooth with neighbours so it breathes rather than flickers
+    var e2 = RMS.length ? (RMS[Math.max(0, f - 2)] + RMS[f] + RMS[Math.min(RMS.length - 1, f + 2)]) / 3 : e;
+    glowA.style.opacity = (0.55 + e2 * 0.5).toFixed(3);
+    rim.style.opacity = (0.18 + e2 * 0.45).toFixed(3);
+    pg.style.opacity = (0.5 + e2 * 0.5).toFixed(3);
+  } }, 0);
+
+  // Slow drift on the background glows for depth
+  tl.fromTo("#glowA", { x: 0, y: 0 }, { x: -260, y: 60, duration: 24, ease: "sine.inOut" }, 0);
+  tl.fromTo("#glowB", { x: 0, y: 0 }, { x: 180, y: -80, duration: 24, ease: "sine.inOut" }, 0);
+
+  // ===== Scene 1: hook =====
+  tl.fromTo("#hTrack", { opacity: 0 }, { opacity: 1, duration: 0.6, ease: "power1.out" }, 0.1);
+  tl.fromTo(["#hRing", "#hGlow"], { attr: { "stroke-dashoffset": 110 } }, { attr: { "stroke-dashoffset": 0 }, duration: 1.15, ease: "power2.inOut" }, 0.2);
+  tl.fromTo("#hBeat", { attr: { "stroke-dashoffset": 110 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.55, ease: "power1.inOut" }, 1.0);
+  tl.fromTo("#hook-mark", { scale: 0.86 }, { scale: 1, duration: 1.6, ease: E }, 0.1);
+  // beat-locked: 1.64s (hook line lands on the beat)
+  tl.fromTo("#hook-line", { opacity: 0, y: 26 }, { opacity: 1, y: 0, duration: 0.8, ease: E }, 1.64);
+  tl.to("#hookInner", { opacity: 0, scale: 1.04, duration: 0.45, ease: "power2.in" }, 3.1);
+
+  // ===== Phone entrance (3.27) =====
+  tl.fromTo("#phoneRig", { x: 140, opacity: 0 }, { x: 0, opacity: 1, duration: 1.0, ease: "expo.out" }, 3.27);
+  tl.fromTo("#wordsmall", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.7, ease: E }, 3.4);
+  tl.fromTo("#chapters", { opacity: 0 }, { opacity: 1, duration: 0.6 }, 3.5);
+
+  // Screen + caption switches. Each scene: [screen, caption, chapter, in-time, out-time]
+  var scenes = [
+    ["#scrToday", "#cap1", "#ch1", 3.27, 8.74],
+    ["#scrExplore", "#cap2", "#ch2", 8.74, 13.11],
+    ["#scrMeal", "#cap3", "#ch3", 13.11, 16.38],
+    ["#scrLive", "#cap4", "#ch4", 16.38, 19.1]
+  ];
+  // Every screen/caption starts hidden; the first one fades in with the phone.
+  scenes.forEach(function (s, idx) {
+    var tin = s[3], tout = s[4];
+    var capIn = idx === 0 ? 3.55 : tin + 0.1;
+    // beat-locked: 8.74s (Links) and 13.11s (Meal) screen changes
+    tl.fromTo(s[0], { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: idx === 0 ? 0.01 : 0.5, ease: E, immediateRender: true }, idx === 0 ? 3.27 : tin);
+    tl.fromTo(s[1] + " .num", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: E, immediateRender: true }, capIn);
+    tl.fromTo(s[1] + " .eyebrow", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.6, ease: E, immediateRender: true }, capIn + 0.05);
+    tl.fromTo(s[1] + " h2", { opacity: 0, y: 34 }, { opacity: 1, y: 0, duration: 0.8, ease: E, immediateRender: true }, capIn + 0.1);
+    tl.fromTo(s[1] + " .rule", { scaleX: 0 }, { scaleX: 1, duration: 0.7, ease: E, transformOrigin: "left center", immediateRender: true }, capIn + 0.3);
+    tl.fromTo(s[1] + " p", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.7, ease: E, immediateRender: true }, capIn + 0.35);
+    tl.fromTo(s[2], { scaleX: 0 }, { scaleX: 1, duration: tout - tin, ease: "none", transformOrigin: "left center", immediateRender: true }, tin);
+    if (idx < scenes.length - 1) {
+      tl.to(s[0], { opacity: 0, y: -14, duration: 0.35, ease: "power2.in" }, tout - 0.3);
+      tl.to(s[1], { opacity: 0, y: -16, duration: 0.35, ease: "power2.in" }, tout - 0.35);
+    }
+  });
+
+  // ===== Scene 2: Today =====
+  var ringObj = { v: 0 }, ringNum = document.getElementById("ringNum");
+  tl.fromTo(ringObj, { v: 0 }, { v: 78, duration: 1.5, ease: "power2.out", immediateRender: true,
+    onUpdate: function () { ringNum.textContent = Math.round(ringObj.v); setTip(ringObj.v / 100); } }, 3.75);
+  tl.fromTo("#rArc", { attr: { "stroke-dashoffset": 110 } }, { attr: { "stroke-dashoffset": 22 }, duration: 1.5, ease: "power2.out" }, 3.75);
+  tl.fromTo("#rTip", { opacity: 0 }, { opacity: 1, duration: 0.3 }, 3.75);
+  tl.fromTo("#band", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 4.95);
+  // beat-grid: stats on the 5.34s beat and its half-beats (fast in, then the full set holds), brief at 6.56s
+  [["#st1", 5.34], ["#st2", 5.62], ["#st3", 5.89], ["#brief", 6.56]].forEach(function (p) {
+    tl.fromTo(p[0], { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, p[1]);
+  });
+
+  // ===== Scene 3: Explore =====
+  tl.fromTo("#find", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.55, ease: E }, 8.85);
+  dotEls.forEach(function (c, j) {
+    tl.fromTo(c, { opacity: 0, attr: { r: 0 } }, { opacity: 1, attr: { r: j % 3 === 0 ? 5 : 4 }, duration: 0.3, ease: "back.out(2)" }, 9.3 + j * 0.035);
+  });
+  tl.fromTo("#trend", { attr: { "stroke-dashoffset": 110 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.8, ease: EI }, 10.37);
+  tl.fromTo("#mini1", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 11.46);
+  tl.fromTo("#mini2", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 12.02);
+
+  // ===== Scene 4: Meal =====
+  tl.fromTo("#plate", { scale: 1.08, opacity: 0.4 }, { scale: 1, opacity: 1, duration: 1.0, ease: E }, 13.11);
+  tl.fromTo("#scan", { y: 0, opacity: 0 }, { keyframes: [
+    { y: 0, opacity: 1, duration: 0.05 },
+    { y: 296, opacity: 1, duration: 0.85, ease: "power1.inOut" },
+    { y: 296, opacity: 0, duration: 0.15 }
+  ], ease: "none" }, 13.25);
+  ["#bx1", "#bx2", "#bx3"].forEach(function (b, j) {
+    tl.fromTo(b, { opacity: 0, scale: 1.15 }, { opacity: 1, scale: 1, duration: 0.35, ease: E }, 13.85 + j * 0.12);
+  });
+  // beat-grid: meal row 1 at 14.20s, row 2 at 14.73s, row 3 at 15.29s, confirm at 15.84s
+  [["#m1", 14.2], ["#m2", 14.73], ["#m3", 15.29]].forEach(function (p) {
+    tl.fromTo(p[0], { opacity: 0, x: 24 }, { opacity: 1, x: 0, duration: 0.45, ease: E }, p[1]);
+  });
+  tl.fromTo("#confirm", { opacity: 0, scale: 0.94 }, { opacity: 1, scale: 1, duration: 0.45, ease: "back.out(1.6)" }, 15.84);
+
+  // ===== Scene 5: Live =====
+  var bpmObj = { v: 136 }, bpmEl = document.getElementById("bpm");
+  tl.fromTo(bpmObj, { v: 136 }, { v: 142, duration: 1.4, ease: "power1.out", immediateRender: false,
+    onUpdate: function () { bpmEl.textContent = Math.round(bpmObj.v); } }, 16.5);
+  tl.fromTo("#bpm", { scale: 1 }, { keyframes: [
+    { scale: 1.045, duration: 0.09, ease: "power2.out" },
+    { scale: 1.0, duration: 0.33, ease: "power2.in" }
+  ], repeat: 5, ease: "none" }, 16.6);
+  tl.fromTo("#ldot", { opacity: 1 }, { keyframes: [{ opacity: 0.25, duration: 0.3 }, { opacity: 1, duration: 0.3 }], repeat: 2 }, 16.5);
+  tl.fromTo("#tracePath", { attr: { "stroke-dashoffset": 110 } }, { attr: { "stroke-dashoffset": 0 }, duration: 1.9, ease: "none" }, 16.45);
+  tl.fromTo("#zones .z", { scaleY: 0 }, { scaleY: 1, duration: 0.5, ease: E, stagger: 0.06, transformOrigin: "bottom center" }, 16.7);
+  tl.fromTo("#liveStats", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: E }, 17.1);
+
+  // ===== Exit phone + copy =====
+  tl.to("#phoneRig", { x: 120, opacity: 0, scale: 0.96, duration: 0.6, ease: "power2.in" }, 18.85);
+  tl.to(["#cap4", "#chapters", "#wordsmall"], { opacity: 0, y: -12, duration: 0.45, ease: "power2.in" }, 18.8);
+
+  // ===== Scene 6: outro =====
+  // beat-locked: 19.10s ("Everything stays on your phone.")
+  tl.fromTo("#outLine", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.8, ease: E }, 19.1);
+  tl.to("#outLine", { opacity: 0, y: -24, duration: 0.45, ease: "power2.in" }, 20.9);
+  // beat-locked: logo lock-up at 21.28s, bell rings with it
+  tl.fromTo("#outMark", { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.9, ease: "expo.out" }, 21.28);
+  tl.fromTo("#oRing", { attr: { "stroke-dashoffset": 110 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.9, ease: "power2.out" }, 21.28);
+  tl.fromTo("#oBeat", { attr: { "stroke-dashoffset": 110 } }, { attr: { "stroke-dashoffset": 0 }, duration: 0.5, ease: "power1.inOut" }, 21.68);
+  tl.fromTo("#outWord", { opacity: 0, y: 16, scale: 1.06 }, { opacity: 1, y: 0, scale: 1, duration: 1.1, ease: E }, 21.5);
+  tl.fromTo("#outSub", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.7, ease: E }, 21.75);
+  tl.fromTo("#outFoot", { opacity: 0 }, { opacity: 1, duration: 0.7 }, 22.2);
+
+  window.__timelines["kinetic-brag"] = tl;
+})();
+</script>
+</body>
+</html>

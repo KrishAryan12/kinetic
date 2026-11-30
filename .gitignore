@@ -14,3 +14,5 @@ probe-output/
 /build/
 */build/
 .kotlin/
+brag-output/composition/.hyperframes/
+node_modules/

@@ -1,0 +1,1 @@
+Introducing Kinetic: your body, read closely. A Pixel 10 + Fitbit Air health app that explains every score, finds what actually moves your HRV, and logs meals with on-device AI. No backend, no analytics; everything stays on your phone.
