@@ -63,6 +63,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -80,6 +82,16 @@ class LiveViewModel @Inject constructor(private val ble: HeartRateBle, private v
     private var linkJob: Job? = null
 
     init { viewModelScope.launch { val (r, m) = repo.loadBaselines().first(); ui.value = ui.value.copy(rest = r, max = m) } }
+
+    /**
+     * Heart rate synced from Google Health over the last 3 hours, re-read every minute. Shown when the band isn't
+     * streaming over Bluetooth (the Fitbit Air may not offer the standard heart-rate service), so this screen always
+     * has a number. Kinetic syncs it every minute while open.
+     */
+    val synced: kotlinx.coroutines.flow.StateFlow<List<Pair<Long, Double>>> =
+        kotlinx.coroutines.flow.flow { while (true) { emit(System.currentTimeMillis()); kotlinx.coroutines.delay(60_000) } }
+            .let { tick -> @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class) tick.flatMapLatest { now -> repo.heartRate(now - 3 * 3_600_000L, now + 60_000) } }
+            .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun bluetoothOn() = ble.available()
 
@@ -150,7 +162,7 @@ fun LiveRoute(onBack: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
 
         when (val l = u.link) {
             is Link.Connected -> {
-                val zoneCol = when (zone) { 0 -> c.textDim; 1 -> c.recovery; 2 -> c.ok; 3 -> c.warn; 4 -> c.bad; else -> c.text }
+                val zoneCol = if (zone == 4) c.accentHi else c.text
                 val pulse by animateFloatAsState(if ((u.recent.size % 2) == 0) 1f else 0.96f, tween(180), label = "pulse")
                 Box(Modifier.fillMaxWidth().padding(vertical = Space.xl), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -178,7 +190,7 @@ fun LiveRoute(onBack: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
                                     Text("Z${i + 1}", style = KineticType.micro, color = c.textDim, modifier = Modifier.width(28.dp))
                                     Box(Modifier.weight(1f).height(8.dp).clip(Radius.pill).background(c.surfaceHigh)) {
-                                        Box(Modifier.fillMaxWidth(ms.toFloat() / total).height(8.dp).background(listOf(c.textDim, c.recovery, c.ok, c.warn, c.bad)[i]))
+                                        Box(Modifier.fillMaxWidth(ms.toFloat() / total).height(8.dp).background(c.accent.copy(alpha = 0.35f + 0.16f * i)))
                                     }
                                     Text("${ms / 60_000}:${"%02d".format((ms / 1000) % 60)}", style = KineticType.micro, color = c.textDim, modifier = Modifier.width(44.dp).padding(start = 6.dp))
                                 }
@@ -194,6 +206,8 @@ fun LiveRoute(onBack: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
                 }
             }
             else -> {
+                SyncedHeart(vm, u)
+                SectionLabel("Real-time over Bluetooth")
                 Text("Streams heart rate straight from your band while this screen is open. Turn on heart-rate sharing on the band first, if it offers it. Nothing runs in the background.",
                     style = KineticType.body, color = c.textDim, modifier = Modifier.padding(top = Space.m))
                 if (l is Link.Failed) Text(l.reason, style = KineticType.label, color = c.warn, modifier = Modifier.padding(top = Space.s))
@@ -236,6 +250,25 @@ fun LiveRoute(onBack: () -> Unit, vm: LiveViewModel = hiltViewModel()) {
     }
 }
 
+/** The latest synced reading, big, with its age and the last 3 hours. Always available, even without Bluetooth. */
+@Composable
+private fun SyncedHeart(vm: LiveViewModel, u: LiveUi) {
+    val c = Kinetic.colors
+    val pts by vm.synced.collectAsStateWithLifecycle()
+    val now = System.currentTimeMillis()
+    val last = pts.lastOrNull()
+    val fresh = last != null && now - last.first < 2 * 3_600_000L
+    Box(Modifier.fillMaxWidth().padding(top = Space.xl, bottom = Space.m), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (fresh) "${last!!.second.toInt()}" else "—", style = KineticType.display.copy(fontSize = 96.sp, lineHeight = 96.sp), color = if (fresh) c.text else c.textFaint)
+            dev.kinetic.designsystem.Eyebrow(if (fresh) "bpm · synced " + dev.kinetic.designsystem.ageText(now - last!!.first) else "No synced reading in 2 h")
+        }
+    }
+    dev.kinetic.designsystem.HrTrace(pts, now - 3 * 3_600_000L, now, u.rest, Modifier.fillMaxWidth().height(80.dp))
+    Text("From Google Health, refreshed every minute while Kinetic is open. How fresh it is depends on how often your band syncs to your phone.",
+        style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
+}
+
 @Composable
 private fun Stat(label: String, value: String, modifier: Modifier) {
     val c = Kinetic.colors
@@ -255,7 +288,7 @@ private fun Spark(v: List<Int>) {
         val off = 120 - v.size
         for (i in 1 until v.size) {
             fun p(j: Int) = Offset((off + j) * dx, size.height - (v[j] - lo) / (hi - lo) * size.height)
-            drawLine(c.bad, p(i - 1), p(i), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(c.accent, p(i - 1), p(i), strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
         }
     }
 }

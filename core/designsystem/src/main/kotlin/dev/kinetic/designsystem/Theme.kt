@@ -25,10 +25,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /*
- * KINETIC DESIGN SYSTEM v3 — "Noir".
+ * KINETIC DESIGN SYSTEM v4 — "Noir", quieter.
  *
  * Quiet luxury. A near-black canvas with hairline-edged surfaces instead of gradients. Champagne is the one signature
- * accent: primary actions, selection, the brand. Domain colours are muted jewel tones, used for data only.
+ * accent: primary actions, selection, the brand, and the recovery figure. v4 pulls every domain colour into one
+ * desaturated family around it, so no screen shows a burst of unrelated colours.
  * Typography: light, tightly tracked display figures; small-caps eyebrow labels with wide tracking; sentence-case
  * body. Motion is short and springy, and nothing bounces twice. Colour is never the only signal.
  */
@@ -49,24 +50,26 @@ data class KineticColors(
     val accent: Color = Color(0xFFE6CF9F),
     val accentHi: Color = Color(0xFFF7EBCF),
     val accentDeep: Color = Color(0xFFB8955A),
-    // Domain signals: muted jewel tones.
-    val recovery: Color = Color(0xFF6ED9B4),
-    val recoveryDeep: Color = Color(0xFF2E9E86),
-    val sleep: Color = Color(0xFF9DA6F5),
-    val sleepDeep: Color = Color(0xFF6560D8),
-    val strain: Color = Color(0xFFF59A72),
-    val strainDeep: Color = Color(0xFFD9644F),
-    val food: Color = Color(0xFFE9C878),
-    val heart: Color = Color(0xFFF27A8A),
-    // Sleep stages
-    val stageAwake: Color = Color(0xFFF2B19E),
-    val stageRem: Color = Color(0xFF86CDEB),
-    val stageLight: Color = Color(0xFF9DA6F5),
-    val stageDeep: Color = Color(0xFF5A54C8),
-    // States
-    val ok: Color = Color(0xFF6ED9B4),
-    val warn: Color = Color(0xFFE9C878),
-    val bad: Color = Color(0xFFF27A7A),
+    // Domain signals (v4): one tonal family. Recovery is the champagne itself; the others are desaturated
+    // neighbours (cool pewter for sleep, warm bronze for effort, clay for the heart), so data reads as one calm
+    // palette instead of bursts of colour. Shape, labels and position carry meaning; colour only supports it.
+    val recovery: Color = Color(0xFFE6CF9F),
+    val recoveryDeep: Color = Color(0xFFB8955A),
+    val sleep: Color = Color(0xFFAEB3CC),
+    val sleepDeep: Color = Color(0xFF6F7592),
+    val strain: Color = Color(0xFFC9A27E),
+    val strainDeep: Color = Color(0xFF94704F),
+    val food: Color = Color(0xFFD9C8A2),
+    val heart: Color = Color(0xFFCF9590),
+    // Sleep stages: four steps of one cool hue, light to dark as sleep deepens.
+    val stageAwake: Color = Color(0xFFDCD6CB),
+    val stageRem: Color = Color(0xFFAEB7D3),
+    val stageLight: Color = Color(0xFF7D86A6),
+    val stageDeep: Color = Color(0xFF4C5372),
+    // States: muted, never neon. Direction is also given by sign and words.
+    val ok: Color = Color(0xFFA9C4AE),
+    val warn: Color = Color(0xFFD9BC82),
+    val bad: Color = Color(0xFFD49186),
     // Primary action (champagne face, dark ink)
     val press: Color = Color(0xFFE6CF9F),
     val pressEdge: Color = Color(0xFFB8955A),
@@ -138,7 +141,7 @@ fun KineticTheme(content: @Composable () -> Unit) {
         colorScheme = darkColorScheme(
             background = c.base, surface = c.surface, surfaceVariant = c.surfaceRaised, surfaceContainer = c.surface,
             onBackground = c.text, onSurface = c.text, onSurfaceVariant = c.textDim,
-            primary = c.accent, onPrimary = c.base, secondary = c.recovery, outline = c.lineStrong, error = c.bad,
+            primary = c.accent, onPrimary = c.base, secondary = c.textDim, outline = c.lineStrong, error = c.bad,
         ),
         typography = Typography(
             bodyLarge = KineticType.body, bodyMedium = KineticType.body, labelLarge = KineticType.button,

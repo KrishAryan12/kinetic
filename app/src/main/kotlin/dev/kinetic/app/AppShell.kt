@@ -8,6 +8,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.kinetic.designsystem.Transitions
+import kotlinx.coroutines.launch
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -109,43 +115,49 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
     val route = entry?.destination?.route
     val onTab = Tab.entries.any { it.route == route }
 
-    // Calm transitions: fade with a slight settle; detail screens rise a few dp. Off when animations are off.
-    val enter: EnterTransition = if (reduced) EnterTransition.None else fadeIn(tween(Motion.BASE, easing = Motion.Emphasized)) + scaleIn(tween(Motion.BASE, easing = Motion.Emphasized), initialScale = 0.985f)
-    val exit: ExitTransition = if (reduced) ExitTransition.None else fadeOut(tween(Motion.FAST))
-    val riseIn: EnterTransition = if (reduced) EnterTransition.None else fadeIn(tween(Motion.BASE)) + slideInVertically(tween(Motion.BASE + 80, easing = Motion.Emphasized)) { it / 14 }
-    val sinkOut: ExitTransition = if (reduced) ExitTransition.None else fadeOut(tween(Motion.FAST)) + slideOutVertically(tween(Motion.BASE)) { it / 14 }
+    // Two motion patterns (designsystem/Transitions): fade-through between tabs, depth for everything else.
+    val tabs = remember { Tab.entries.map { it.route }.toSet() }
+    fun isTab(r: String?) = r in tabs
+
+    // Entry: the brand mark draws itself, then the app settles in from just behind the glass (cold start only).
+    var intro by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(!reduced && pendingRoute.value == null) }
+    val appScale by animateFloatAsState(if (intro) 0.94f else 1f, tween(620, easing = Motion.Emphasized), label = "appScale")
+    val appAlpha by animateFloatAsState(if (intro) 0f else 1f, tween(420, delayMillis = 80), label = "appAlpha")
 
     Box(Modifier.fillMaxSize().background(c.base)) {
+      Box(Modifier.fillMaxSize().graphicsLayer { scaleX = appScale; scaleY = appScale; alpha = appAlpha }) {
         NavHost(
             nav, startDestination = Tab.TODAY.route, modifier = Modifier.fillMaxSize().statusBarsPadding(),
-            enterTransition = { enter }, exitTransition = { exit }, popEnterTransition = { enter }, popExitTransition = { exit },
+            enterTransition = { if (isTab(initialState.destination.route) && isTab(targetState.destination.route)) Transitions.fadeThroughIn(reduced) else Transitions.depthEnter(reduced) },
+            exitTransition = { if (isTab(initialState.destination.route) && isTab(targetState.destination.route)) Transitions.fadeThroughOut(reduced) else Transitions.depthExit(reduced) },
+            popEnterTransition = { Transitions.depthPopEnter(reduced) },
+            popExitTransition = { Transitions.depthPopExit(reduced) },
         ) {
             composable(Tab.TODAY.route) { TodayRoute(todayNav) }
             composable(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
             composable(Tab.SYSTEM.route) { DataHealthRoute(onData = { nav.navigate("data") }, onGuide = { nav.navigate("guide") }) }
-            composable("guide", enterTransition = { riseIn }, popExitTransition = { sinkOut }) {
+            composable("guide") {
                 GuideScreen(GuideNav(tab = { r -> nav.popBackStack(); tab(r) }, go = { r -> nav.navigate(r) }, back = { nav.popBackStack() }))
             }
-            composable("live", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.log.LiveRoute(onBack = { nav.popBackStack() }) }
-            composable("data", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
+            composable("live") { dev.kinetic.feature.log.LiveRoute(onBack = { nav.popBackStack() }) }
+            composable("data") { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
             composable(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
-            composable("food", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
-            composable("calendar", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { dev.kinetic.feature.today.CalendarRoute(onBack = { nav.popBackStack() }) }
-            composable("relation/{x}/{y}/{lag}", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { RelationRoute(onBack = { nav.popBackStack() }) }
+            composable("food") { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
+            composable("calendar") { dev.kinetic.feature.today.CalendarRoute(onBack = { nav.popBackStack() }) }
+            composable("relation/{x}/{y}/{lag}") { RelationRoute(onBack = { nav.popBackStack() }) }
             composable(Tab.LOG.route) { LogRoute(logNav) }
             composable(
                 "editor?kind={kind}&id={id}&type={type}",
                 arguments = listOf(
                     navArgument("kind") { defaultValue = "ACTIVITY" }, navArgument("id") { defaultValue = "new" }, navArgument("type") { defaultValue = "none" },
                 ),
-                enterTransition = { riseIn }, popExitTransition = { sinkOut },
             ) { EditorRoute(onDone = { nav.popBackStack() }) }
-            composable("activity/{key}", enterTransition = { riseIn }, popExitTransition = { sinkOut }) {
+            composable("activity/{key}") {
                 ActivityRoute(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate("editor?kind=ACTIVITY&id=$id") })
             }
-            composable("metric/{key}", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { MetricRoute(onBack = { nav.popBackStack() }) }
-            composable("sleep", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { SleepRoute(onBack = { nav.popBackStack() }) }
-            composable("recovery", enterTransition = { riseIn }, popExitTransition = { sinkOut }) { RecoveryRoute(onBack = { nav.popBackStack() }) }
+            composable("metric/{key}") { MetricRoute(onBack = { nav.popBackStack() }) }
+            composable("sleep") { SleepRoute(onBack = { nav.popBackStack() }) }
+            composable("recovery") { RecoveryRoute(onBack = { nav.popBackStack() }) }
         }
 
         // Floating pill navigation (hidden on detail screens, which have a back button).
@@ -179,9 +191,36 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
             }
         }
 
+      }
+
         // First-run tour over everything; reachable again from the Guide.
         var tour by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(!Onboarding.seen(ctx)) }
         AnimatedVisibility(tour, enter = fadeIn(), exit = fadeOut(tween(Motion.BASE))) { OnboardingScreen(onDone = { tour = false }) }
+
+        AnimatedVisibility(intro, enter = EnterTransition.None, exit = fadeOut(tween(360)) + scaleOut(tween(520, easing = Motion.Emphasized), targetScale = 1.12f)) {
+            BrandIntro(onDone = { intro = false })
+        }
+    }
+}
+
+/** Cold-start intro: the ring draws, the heartbeat traces through it, the wordmark settles. About 0.9 s. */
+@Composable
+private fun BrandIntro(onDone: () -> Unit) {
+    val c = Kinetic.colors
+    val draw = remember { androidx.compose.animation.core.Animatable(0f) }
+    val word = remember { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        launch { draw.animateTo(1f, tween(760, easing = Motion.Emphasized)) }
+        kotlinx.coroutines.delay(320)
+        word.animateTo(1f, tween(420, easing = Motion.Emphasized))
+        kotlinx.coroutines.delay(140)
+        onDone()
+    }
+    Box(Modifier.fillMaxSize().background(c.base), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            dev.kinetic.designsystem.BrandMark(Modifier.size(96.dp), progress = draw.value)
+            dev.kinetic.designsystem.Wordmark(Modifier.padding(top = Space.xl).graphicsLayer { alpha = word.value; translationY = (1 - word.value) * 18f })
+        }
     }
 }
 

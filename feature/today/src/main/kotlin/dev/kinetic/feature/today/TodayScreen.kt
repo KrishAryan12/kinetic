@@ -188,12 +188,16 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                 Stat("Resting", rhr.today?.let { fmt(it, 0) }, "bpm", c.heart, Modifier.weight(1f)) { nav.metric("rhr") }
             }
 
-            // Quick actions: the four things you do most, one tap each.
+            // Heart now and energy: the numbers that move through the day.
+            HeartNowCard(u, nav.live, Modifier.padding(top = Space.s).reveal(3))
+            EnergyCard(u.energy, nav.meal, Modifier.padding(top = Space.s).reveal(3))
+
+            // Quick actions: the four things you do most, one tap each. One quiet ink, not four colours.
             Row(Modifier.fillMaxWidth().padding(top = Space.xl).reveal(3), horizontalArrangement = Arrangement.SpaceBetween) {
-                QuickAction("Meal", KIcons.Meal, c.food, nav.meal)
-                QuickAction("Activity", KIcons.Activity, c.strain, nav.activity)
-                QuickAction("Live HR", KIcons.Heart, c.heart, nav.live)
-                QuickAction("Sync", KIcons.System, c.accent, nav.sync)
+                QuickAction("Snap meal", KIcons.Meal, c.accent, nav.meal)
+                QuickAction("Activity", KIcons.Activity, c.text, nav.activity)
+                QuickAction("Live HR", KIcons.Heart, c.text, nav.live)
+                QuickAction("Sync", KIcons.System, c.text, nav.sync)
             }
 
             // Brief
@@ -260,7 +264,7 @@ private fun QuickAction(label: String, icon: androidx.compose.ui.graphics.vector
     val c = Kinetic.colors
     Column(Modifier.pressable(onClick, label, scale = 0.92f), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(60.dp).clip(Radius.pill).background(c.surface).border(1.dp, c.lineStrong, Radius.pill)
-            .drawBehind { drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.16f), Color.Transparent))) }, contentAlignment = Alignment.Center) {
+            .drawBehind { drawCircle(Brush.radialGradient(listOf(color.copy(alpha = 0.08f), Color.Transparent))) }, contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = color, modifier = Modifier.size(24.dp))
         }
         Text(label, style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(top = Space.s))
