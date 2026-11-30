@@ -1,13 +1,17 @@
 <resources>
     <string name="app_name">Kinetic</string>
-    <string name="widget_description">Recovery, sleep, HRV, resting heart rate and steps</string>
-    <string name="widget_ring">Recovery ring</string>
+    <string name="widget_description">Steps, heart rate now, recovery, sleep and energy. Updates through the day</string>
+    <string name="widget_ring">Steps toward your goal</string>
     <string name="dash">—</string>
     <string name="w_recovery">RECOVERY</string>
     <string name="w_sleep">SLEEP</string>
     <string name="w_hrv">HRV</string>
     <string name="w_rhr">RESTING HR</string>
     <string name="w_steps">STEPS</string>
+    <string name="w_heart">HEART NOW</string>
+    <string name="w_energy">ENERGY</string>
+    <string name="w_refresh">Refresh</string>
+    <string name="w_spark">Heart rate, last 3 hours</string>
     <string name="sc_meal">Log a meal</string>
     <string name="sc_badminton">Log badminton</string>
     <string name="sc_live">Live heart rate</string>

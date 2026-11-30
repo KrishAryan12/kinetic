@@ -90,6 +90,10 @@ interface KineticDao {
     @Query("SELECT * FROM minute_agg WHERE type = :type AND minuteStartMs >= :fromMs AND minuteStartMs < :toMs ORDER BY minuteStartMs")
     fun observeAggs(type: String, fromMs: Long, toMs: Long): Flow<List<MinuteAggEntity>>
 
+    /** Live passes run every minute while the app is open; keep a day of them for the sync log. */
+    @Query("DELETE FROM sync_run WHERE trigger LIKE 'live:%' AND finishedMs < :beforeMs")
+    suspend fun pruneLiveRuns(beforeMs: Long)
+
     @Query("SELECT MAX(finishedMs) FROM sync_run")
     fun observeLastSync(): Flow<Long?>
 

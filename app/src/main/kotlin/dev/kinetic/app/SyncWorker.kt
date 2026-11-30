@@ -32,7 +32,11 @@ class SyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = try {
         val trigger = inputData.getString("trigger") ?: "periodic"
-        if (trigger == "write") runner.write() else runner.run(trigger)
+        when {
+            trigger == "write" -> runner.write()
+            trigger.startsWith("live") -> runner.live(trigger.removePrefix("live:").ifEmpty { "periodic" })
+            else -> runner.run(trigger)
+        }
         Result.success() // "sign-in needed" is shown on screen; retrying cannot fix it without the user
     } catch (e: Exception) {
         if (runAttemptCount < 3) Result.retry() else Result.failure()
@@ -43,6 +47,25 @@ object SyncScheduler {
     const val PERIODIC = "sync-periodic"
     const val NOW = "sync-now"
     const val WRITE = "sync-write"
+    const val LIVE_PERIODIC = "sync-live-periodic"
+    const val LIVE_NOW = "sync-live-now"
+
+    /** Heart rate, steps and energy every 15 minutes (WorkManager's shortest period) so the widget stays current. */
+    fun scheduleLive(ctx: Context) {
+        val req = PeriodicWorkRequestBuilder<SyncWorker>(15, TimeUnit.MINUTES)
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
+            .setInputData(workDataOf("trigger" to "live:periodic"))
+            .build()
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(LIVE_PERIODIC, ExistingPeriodicWorkPolicy.KEEP, req)
+    }
+
+    fun syncLive(ctx: Context, trigger: String) {
+        val req = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInputData(workDataOf("trigger" to "live:$trigger"))
+            .build()
+        WorkManager.getInstance(ctx).enqueueUniqueWork(LIVE_NOW, ExistingWorkPolicy.REPLACE, req)
+    }
 
     fun schedulePeriodic(ctx: Context) {
         val req = PeriodicWorkRequestBuilder<SyncWorker>(1, TimeUnit.HOURS)

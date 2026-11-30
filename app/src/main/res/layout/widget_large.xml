@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4x3 and up: heart now with a wide 3-hour trace, steps progress bar, and a grid of the day's numbers. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="16dp" android:background="@drawable/widget_bg">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/w_heart"
+            android:textColor="#FF8A877F" android:textSize="8sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" />
+        <TextView android:id="@+id/w_note" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FF5E5B56" android:textSize="8sp" />
+        <ImageView android:id="@+id/w_refresh" android:layout_width="24dp" android:layout_height="24dp" android:padding="4dp" android:layout_marginStart="4dp"
+            android:src="@drawable/ic_widget_refresh" android:contentDescription="@string/w_refresh" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
+        <TextView android:id="@+id/w_hr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dash"
+            android:textColor="#FFF6F2EA" android:textSize="34sp" android:fontFamily="sans-serif-light" android:includeFontPadding="false" />
+        <TextView android:id="@+id/w_hr_at" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp"
+            android:layout_marginBottom="3dp" android:textColor="#FF8A877F" android:textSize="10sp" />
+    </LinearLayout>
+    <ImageView android:id="@+id/w_spark" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp"
+        android:minHeight="36dp" android:scaleType="fitXY" android:contentDescription="@string/w_spark" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="10dp" android:gravity="center_vertical">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/w_steps" android:textColor="#FF8A877F" android:textSize="8sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" />
+        <TextView android:id="@+id/w_steps" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:text="@string/dash" android:textColor="#FFF6F2EA" android:textSize="14sp" android:fontFamily="sans-serif-light" />
+        <TextView android:id="@+id/w_steps_goal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textColor="#FF8A877F" android:textSize="10sp" />
+    </LinearLayout>
+    <ImageView android:id="@+id/w_bar" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="6dp" android:scaleType="fitXY" android:contentDescription="@string/w_steps" />
+
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="12dp" android:layout_marginBottom="10dp" android:background="#14FFFFFF" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/w_recovery" android:textColor="#FF8A877F" android:textSize="7sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/w_recovery" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dash" android:textColor="#FFF6F2EA" android:textSize="17sp" android:fontFamily="sans-serif-light" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/w_sleep" android:textColor="#FF8A877F" android:textSize="7sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/w_sleep" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dash" android:textColor="#FFF6F2EA" android:textSize="17sp" android:fontFamily="sans-serif-light" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/w_hrv" android:textColor="#FF8A877F" android:textSize="7sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/w_hrv" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dash" android:textColor="#FFF6F2EA" android:textSize="17sp" android:fontFamily="sans-serif-light" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1.3" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/w_energy" android:textColor="#FF8A877F" android:textSize="7sp" android:letterSpacing="0.16" android:fontFamily="sans-serif-medium" />
+            <TextView android:id="@+id/w_energy" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/dash" android:textColor="#FFF6F2EA" android:textSize="17sp" android:fontFamily="sans-serif-light" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

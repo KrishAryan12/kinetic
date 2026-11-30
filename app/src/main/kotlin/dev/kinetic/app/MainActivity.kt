@@ -6,7 +6,10 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import dagger.hilt.android.AndroidEntryPoint
 import dev.kinetic.designsystem.KineticTheme
 import dev.kinetic.health.AuthManager
@@ -19,6 +22,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     @Inject lateinit var auth: AuthManager
     @Inject lateinit var settings: Settings
+    @Inject lateinit var runner: SyncRunner
     private var launchedFor: Any? = null
     /** Route requested by a shortcut or the Quick Settings tile; AppShell navigates there once. */
     private val pendingRoute = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
@@ -48,6 +52,13 @@ class MainActivity : ComponentActivity() {
                     launchedFor = s.intent
                     consent.launch(IntentSenderRequest.Builder(s.intent.intentSender).build())
                 }
+            }
+        }
+        // Live pulse: while Kinetic is on screen, heart rate, steps and energy refresh every minute.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                delay(20_000) // the full "open" sync goes first
+                while (true) { runCatching { runner.live("foreground") }; delay(60_000) }
             }
         }
         pendingRoute.value = safeRoute(intent?.getStringExtra(EXTRA_ROUTE))

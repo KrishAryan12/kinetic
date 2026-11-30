@@ -6,6 +6,8 @@ import dev.kinetic.health.FakeWriter
 import dev.kinetic.health.WriteBackEngine
 import dev.kinetic.local.RoomWriteStore
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import dev.kinetic.health.HealthApi
 import dev.kinetic.health.SyncEngine
 import dev.kinetic.local.DatabaseHolder
@@ -18,15 +20,45 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** One sync pass: Google Health (or the fake generator) → encrypted Room, then tiered retention. */
+/** One sync pass: Google Health (or the fake generator) -> encrypted Room, then tiered retention, then the widget. */
 @Singleton
 class SyncRunner @Inject constructor(
     private val holder: DatabaseHolder,
     private val settings: Settings,
     private val auth: AuthManager,
     private val http: OkHttpClient,
+    private val widget: WidgetUpdater,
 ) {
-    suspend fun run(trigger: String, backfillChunks: Int = 3): Boolean {
+    /** One pass at a time: the minute pulse, the 15-minute worker and a manual sync never overlap. */
+    private val lock = Mutex()
+
+    /** Types that change through the day; synced every minute while Kinetic is open and every 15 min otherwise. */
+    private val liveTypes = listOf(HealthType.HEART_RATE, HealthType.STEPS, HealthType.DISTANCE, HealthType.TOTAL_CALORIES, HealthType.ACTIVE_ZONE_MINUTES)
+
+    /**
+     * Light pass over [liveTypes] only: no backfill, no raw payloads, no retention. Signed-out or consent-needed
+     * states are left for the full sync (this never prompts). Returns false when it was skipped.
+     */
+    suspend fun live(trigger: String): Boolean = lock.withLock {
+        val fake = settings.isFake()
+        // A fresh process starts Unknown and signs in silently on the first token; only a pending consent stops us.
+        if (!fake && auth.state.value is dev.kinetic.health.AuthState.NeedsConsent) return@withLock false
+        val db = holder.get(fake)
+        val store = RoomSyncStore(db)
+        val source = if (fake) FakeHealthSource(ZoneId.systemDefault()) else HealthApi(http, { auth.token() })
+        val engine = SyncEngine(source, store, { ZoneId.systemDefault() }, { System.currentTimeMillis() })
+        val rep = engine.run(liveTypes, backfillChunks = 0, storeRaw = false)
+        val records = rep.results.sumOf { it.records }
+        db.dao().insertRun(SyncRunEntity(startedMs = rep.startedMs, finishedMs = rep.finishedMs, trigger = "live:$trigger", fake = fake,
+            records = records, errorCount = rep.errors.size, authRequired = rep.authRequired, summary = "$records records (live)"))
+        db.dao().pruneLiveRuns(System.currentTimeMillis() - 86_400_000L)
+        runCatching { widget.refresh() }
+        !rep.authRequired
+    }
+
+    suspend fun run(trigger: String, backfillChunks: Int = 3): Boolean = lock.withLock { runLocked(trigger, backfillChunks) }
+
+    private suspend fun runLocked(trigger: String, backfillChunks: Int): Boolean {
         val fake = settings.isFake()
         val db = holder.get(fake)
         val store = RoomSyncStore(db)
@@ -49,6 +81,7 @@ class SyncRunner @Inject constructor(
                 records = records, errorCount = rep.errors.size, authRequired = rep.authRequired, summary = summary,
             )
         )
+        runCatching { widget.refresh() }
         return !rep.authRequired
     }
 
