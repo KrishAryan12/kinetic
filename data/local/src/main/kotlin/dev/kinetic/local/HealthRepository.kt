@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -123,8 +124,8 @@ class HealthRepository(private val holder: DatabaseHolder) {
      * aren't both counted (IntervalMerge v1). Null when there are no records at all.
      */
     fun intervalSum(type: HealthType, fromMs: Long, toMs: Long): Flow<Double?> = dao.flatMapLatest { d ->
-        d.observeSamples(type.id, fromMs - 86_400_000L, toMs).map { rows -> IntervalMerge.total(rows.map { it.span() }, fromMs, toMs) }
-    }.flowOn(Dispatchers.Default)
+        d.observeSamples(type.id, fromMs - 6 * 3_600_000L, toMs).map { rows -> IntervalMerge.total(rows.map { it.span() }, fromMs, toMs) }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /** Resting heart rate median over the last 60 days and highest heart rate in the last 180 days (load inputs). */
     fun loadBaselines(): Flow<Pair<Double?, Double?>> = dao.flatMapLatest { d ->
@@ -147,15 +148,31 @@ class HealthRepository(private val holder: DatabaseHolder) {
     /** Per-day totals for interval types (steps), merged across sources. Days without any record are null, not 0. */
     fun dailySum(type: HealthType, days: Int, end: LocalDate = today()): Flow<List<DayValue>> = dao.flatMapLatest { d ->
         val from = end.minusDays(days - 1L)
-        d.observeSamples(type.id, dayStartMs(from) - 86_400_000L, dayStartMs(end.plusDays(1)) + 86_400_000L).map { rows ->
-            val by = IntervalMerge.perDay(rows.map { it.span() })
-            (from.toEpochDay()..end.toEpochDay()).map { DayValue(it, by[it]) }
+        val offMs = zone.rules.getOffset(java.time.Instant.now()).totalSeconds * 1000L
+        // SQLite returns one fingerprint row per day; a day (with its neighbours, for records crossing midnight) is
+        // re-read and re-merged only when its fingerprint changes. The one-minute live sync then costs one day, not months.
+        d.observeDayPrints(type.id, offMs, dayStartMs(from) - SIX_H, dayStartMs(end.plusDays(1)) + SIX_H).distinctUntilChanged().map { prints ->
+            val by = prints.associateBy { it.day }
+            (from.toEpochDay()..end.toEpochDay()).map { day ->
+                val fp = listOf(by[day - 1], by[day], by[day + 1])
+                if (by[day] == null) return@map DayValue(day, null)
+                val key = type.id + ":" + day
+                val hit = dayCache[key]
+                if (hit != null && hit.first == fp) return@map DayValue(day, hit.second)
+                val s = dayStartMs(LocalDate.ofEpochDay(day)); val e = dayStartMs(LocalDate.ofEpochDay(day + 1))
+                val v = IntervalMerge.total(d.samples(type.id, s - SIX_H, e).map { it.span() }, s, e)
+                dayCache[key] = fp to v
+                DayValue(day, v)
+            }
         }
-    }.flowOn(Dispatchers.Default)
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    private val dayCache = java.util.concurrent.ConcurrentHashMap<String, Pair<List<DayPrint?>, Double?>>()
 
     private fun SampleEntity.span() = IntervalMerge.Span(startMs, endMs, value, source, offsetSec)
 
     companion object {
+        private const val SIX_H = 6 * 3_600_000L
         private val json = Json { ignoreUnknownKeys = true }
 
         /** Parses a stored sleep body (verified live shape, Phase 0). */

@@ -87,6 +87,14 @@ interface KineticDao {
     @Query("SELECT * FROM sample WHERE type = :type AND startMs >= :fromMs AND startMs < :toMs ORDER BY startMs")
     fun observeSamples(type: String, fromMs: Long, toMs: Long): Flow<List<SampleEntity>>
 
+    @Query("SELECT * FROM sample WHERE type = :type AND startMs >= :fromMs AND startMs < :toMs ORDER BY startMs")
+    suspend fun samples(type: String, fromMs: Long, toMs: Long): List<SampleEntity>
+
+    /** One cheap row per day (count, sum, latest start): lets the repository recompute only the days that changed. */
+    @Query("SELECT (startMs + :offsetMs) / 86400000 AS day, COUNT(*) AS n, SUM(value) AS total, MAX(startMs) AS lastStart, MAX(endMs) AS lastEnd " +
+        "FROM sample WHERE type = :type AND startMs >= :fromMs AND startMs < :toMs GROUP BY day")
+    fun observeDayPrints(type: String, offsetMs: Long, fromMs: Long, toMs: Long): Flow<List<DayPrint>>
+
     @Query("SELECT * FROM minute_agg WHERE type = :type AND minuteStartMs >= :fromMs AND minuteStartMs < :toMs ORDER BY minuteStartMs")
     fun observeAggs(type: String, fromMs: Long, toMs: Long): Flow<List<MinuteAggEntity>>
 
@@ -154,3 +162,6 @@ interface KineticDao {
     @Query("SELECT MAX(v) FROM (SELECT MAX(value) AS v FROM sample WHERE type = :type AND startMs >= :fromMs UNION ALL SELECT MAX(max) AS v FROM minute_agg WHERE type = :type AND minuteStartMs >= :fromMs)")
     fun observeMax(type: String, fromMs: Long): Flow<Double?>
 }
+
+/** Fingerprint of one day's samples of one type. */
+data class DayPrint(val day: Long, val n: Int, val total: Double, val lastStart: Long, val lastEnd: Long)

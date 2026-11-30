@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -73,7 +74,7 @@ class ExploreRepository(
                              val acts: List<dev.kinetic.analytics.Activity>, val logs: List<LogEntity>, val marks: List<TagMarkEntity>)
 
     /** Shared analysis. Recomputed at most every 1.5 s while data streams in during a sync. */
-    val result: StateFlow<ExploreResult?> = combine(inputs().debounce(1_500), settings.mutedInsights, settings.dismissedInsights) { i, muted, dismissed ->
+    val result: StateFlow<ExploreResult?> = combine(inputs().distinctUntilChanged().debounce(1_500), settings.mutedInsights, settings.dismissedInsights) { i, muted, dismissed ->
         Triple(i, muted.mapNotNull { runCatching { InsightType.valueOf(it) }.getOrNull() }.toSet(), dismissed)
     }.mapLatest { (i, muted, dismissed) -> Explore.analyze(i, muted, dismissed) }
         .stateIn(scope, SharingStarted.WhileSubscribed(60_000), null)

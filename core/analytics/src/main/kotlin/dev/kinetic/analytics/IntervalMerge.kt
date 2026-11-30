@@ -21,37 +21,77 @@ object IntervalMerge {
 
     data class Span(val startMs: Long, val endMs: Long, val value: Double, val source: String, val offsetSec: Int = 0)
 
-    /** Minute start (UTC ms) → merged value. */
-    fun perMinute(spans: List<Span>): Map<Long, Double> {
-        val best = HashMap<Long, Double>()
+    /**
+     * Merged value per minute for minutes [baseMin, baseMin + n), as a primitive array (NaN = no record). Records
+     * outside the window only contribute the share that falls inside it. No boxing, so a few months of records merge
+     * in milliseconds.
+     */
+    internal fun merged(spans: List<Span>, baseMin: Long, n: Int): DoubleArray {
+        val best = DoubleArray(n) { Double.NaN }
+        if (n <= 0) return best
+        val acc = DoubleArray(n)
+        var touched = IntArray(256); var nt = 0
         spans.groupBy { it.source }.values.forEach { own ->
             layers(own).forEach { layer ->
-                val acc = HashMap<Long, Double>()
-                layer.forEach { s -> spread(s) { m, v -> acc[m] = (acc[m] ?: 0.0) + v } }
-                acc.forEach { (m, v) -> if (v > (best[m] ?: Double.NEGATIVE_INFINITY)) best[m] = v }
+                layer.forEach { s ->
+                    spread(s) { m, v ->
+                        val i = (m / MIN - baseMin)
+                        if (i in 0 until n) {
+                            val k = i.toInt()
+                            if (acc[k] == 0.0) { if (nt == touched.size) touched = touched.copyOf(nt * 2); touched[nt++] = k }
+                            acc[k] += v
+                        }
+                    }
+                }
+                for (j in 0 until nt) { val k = touched[j]; val v = acc[k]; if (best[k].isNaN() || v > best[k]) best[k] = v; acc[k] = 0.0 }
+                nt = 0
             }
         }
         return best
+    }
+
+    /** Minute start (UTC ms) → merged value. */
+    fun perMinute(spans: List<Span>): Map<Long, Double> {
+        if (spans.isEmpty()) return emptyMap()
+        val base = spans.minOf { it.startMs } / MIN
+        val end = spans.maxOf { maxOf(it.endMs, it.startMs + 1) }
+        val n = ((end + MIN - 1) / MIN - base).toInt()
+        val arr = merged(spans, base, n)
+        val out = HashMap<Long, Double>()
+        arr.forEachIndexed { i, v -> if (!v.isNaN()) out[(base + i) * MIN] = v }
+        return out
     }
 
     /** Merged total over [fromMs, toMs); null when no record touches the range. */
     fun total(spans: List<Span>, fromMs: Long, toMs: Long): Double? {
         val inRange = spans.filter { (it.endMs > fromMs && it.startMs < toMs) || (it.startMs == it.endMs && it.startMs in fromMs until toMs) }
         if (inRange.isEmpty()) return null
-        return perMinute(inRange).entries.sumOf { (m, v) -> v * fraction(m, fromMs, toMs) }
+        val base = fromMs / MIN
+        val n = ((toMs + MIN - 1) / MIN - base).toInt()
+        val arr = merged(inRange, base, n)
+        var sum = 0.0
+        for (i in 0 until n) { val v = arr[i]; if (!v.isNaN()) sum += v * fraction((base + i) * MIN, fromMs, toMs) }
+        return sum
     }
 
     /**
-     * Merged totals per local day (epoch day), each minute placed by the offset of the record it came from.
+     * Merged totals per local day (epoch day), each minute placed by the offset of the record that starts in it.
      * Days with no record are absent (missing, not zero).
      */
     fun perDay(spans: List<Span>): Map<Long, Double> {
-        val offsetOfMinute = HashMap<Long, Int>()
-        spans.forEach { s -> offsetOfMinute.putIfAbsent(s.startMs / MIN * MIN, s.offsetSec) }
+        if (spans.isEmpty()) return emptyMap()
+        val base = spans.minOf { it.startMs } / MIN
+        val end = spans.maxOf { maxOf(it.endMs, it.startMs + 1) }
+        val n = ((end + MIN - 1) / MIN - base).toInt()
+        val arr = merged(spans, base, n)
+        val defaultOff = spans.first().offsetSec
+        val off = IntArray(n) { Int.MIN_VALUE }
+        spans.forEach { s -> val i = (s.startMs / MIN - base).toInt(); if (i in 0 until n && off[i] == Int.MIN_VALUE) off[i] = s.offsetSec }
         val out = HashMap<Long, Double>()
-        perMinute(spans).forEach { (m, v) ->
-            val off = offsetOfMinute[m] ?: spans.firstOrNull()?.offsetSec ?: 0
-            val day = Math.floorDiv(m / 1000 + off, 86_400L)
+        for (i in 0 until n) {
+            val v = arr[i]; if (v.isNaN()) continue
+            val o = off[i].takeIf { it != Int.MIN_VALUE } ?: defaultOff
+            val day = Math.floorDiv((base + i) * 60 + o, 86_400L)
             out[day] = (out[day] ?: 0.0) + v
         }
         return out
