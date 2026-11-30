@@ -34,7 +34,7 @@ import javax.inject.Inject
 
 sealed interface FoodStage {
     data object Pick : FoodStage
-    data class Working(val text: String) : FoodStage
+    data class Working(val text: String, val photo: File? = null) : FoodStage
     /** Editable confirmation. Nothing is saved until [FoodViewModel.confirm]. */
     data class Confirm(
         val items: List<MealItem>, val unknown: List<Recognised>, val photo: File?, val note: String?,
@@ -81,7 +81,7 @@ class FoodViewModel @Inject constructor(
     }
 
     private suspend fun recognise(f: File) {
-        stage.value = FoodStage.Working("Looking at your meal on this phone…")
+        stage.value = FoodStage.Working("Reading your plate", f)
         val bmp: Bitmap? = withContext(Dispatchers.IO) {
             runCatching { ImageDecoder.decodeBitmap(ImageDecoder.createSource(f)) { d, info, _ ->
                 val m = maxOf(info.size.width, info.size.height); if (m > 1600) d.setTargetSampleSize(m / 1024)
@@ -99,7 +99,8 @@ class FoodViewModel @Inject constructor(
                 val (items, unknown) = Food.match(r.items, dishes.value)
                 val note = when {
                     r.items.isEmpty() -> "Gemini Nano didn't see any food. Add items yourself."
-                    else -> "Found ${r.items.size} item${if (r.items.size == 1) "" else "s"} in ${"%.1f".format(r.ms / 1000.0)} s on device" + (r.modelName?.let { " ($it)" } ?: "") + ". Check each one: the photo model can be wrong."
+                    else -> "Found ${r.items.size} item${if (r.items.size == 1) "" else "s"} in ${"%.1f".format(r.ms / 1000.0)} s on device" + (r.modelName?.let { " ($it)" } ?: "") +
+                        ". Adjust portions if they look off; the photo model can be wrong."
                 }
                 stage.value = FoodStage.Confirm(items, unknown, f, note, now)
             }
@@ -114,6 +115,8 @@ class FoodViewModel @Inject constructor(
     fun add(d: Dish, recognisedAs: String? = null) = edit { c ->
         c.copy(items = c.items + MealItem(d, d.portionGrams, null, recognisedAs), unknown = c.unknown.filterNot { it.name == recognisedAs })
     }
+    /** Scale an item to a multiple of what the photo showed (½×, 1×, 1½×, 2×). */
+    fun setMultiple(i: Int, base: Double, k: Double) = setGrams(i, base * k)
     fun setGrams(i: Int, g: Double) = edit { c -> c.copy(items = c.items.mapIndexed { k, it -> if (k == i) it.copy(grams = g.coerceIn(1.0, 3000.0)) else it }) }
     fun remove(i: Int) = edit { c -> c.copy(items = c.items.filterIndexed { k, _ -> k != i }) }
     fun dropUnknown(r: Recognised) = edit { c -> c.copy(unknown = c.unknown - r) }

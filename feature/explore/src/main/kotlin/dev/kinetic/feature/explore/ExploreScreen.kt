@@ -110,7 +110,7 @@ private fun InsightsTab(r: ExploreResult, nav: ExploreNav, vm: ExploreViewModel)
 
     SectionLabel("Strongest links", trailing = "${r.findings.size} clear")
     if (r.findings.isEmpty()) Card(Modifier.fillMaxWidth()) {
-        Text("No clear relationship yet. Kinetic needs at least ${dev.kinetic.analytics.Relations.MIN_N} days of overlap, and corrects for testing ${r.relations.size} pairs at once, so only real patterns get through. Log tags to give it more to work with.",
+        Text("No clear link yet. A finding has to hold after removing weekday patterns and slow trends, show up in both halves of your history, and have an effect range that doesn't cross zero. That needs at least ${dev.kinetic.analytics.Relations.MIN_N} days of overlap. Log tags to give it more to work with.",
             style = KineticType.body, color = c.textDim)
     }
     r.findings.forEach { f -> FindingCard(f) { nav.relation(f.x.key, f.y.key, f.lag) } }
@@ -170,17 +170,26 @@ private fun InsightCard(i: Insight, vm: ExploreViewModel) {
 @Composable
 fun FindingCard(f: Relationship, onClick: () -> Unit) {
     val c = Kinetic.colors
-    val good = when (f.goodness) { 1 -> c.ok; -1 -> c.bad; else -> c.sleep }
+    val good = when (f.goodness) { 1 -> c.accent; -1 -> c.bad; else -> c.textDim }
     Card(Modifier.fillMaxWidth().padding(bottom = Space.s), onClick = onClick, label = "Open ${f.x.label} and ${f.y.label}") {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${f.x.label} → ${f.y.label}", style = KineticType.bodyStrong, color = c.text, modifier = Modifier.weight(1f))
                 Chip(f.confidence.label, if (f.confidence == Confidence.SOLID) Tone.OK else Tone.WARN)
             }
-            Text(f.sentence(), style = KineticType.body, color = c.textDim, modifier = Modifier.padding(top = Space.s))
+            // The effect in the outcome's own units, with its range: the headline of the card.
+            Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = Space.s)) {
+                Text(f.effectText().substringBefore(" ("), style = KineticType.figureLarge, color = good)
+                f.effectText().substringAfter(" (", "").takeIf { it.isNotEmpty() }?.let {
+                    Text("  range " + it.removeSuffix(")"), style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(bottom = 5.dp))
+                }
+            }
+            Text(f.sentence(), style = KineticType.body, color = c.textDim, modifier = Modifier.padding(top = Space.xs))
             Spacer(Modifier.height(Space.m))
             CompareBars(f.y, f.lowY, f.highY, if (f.x.binary) "Without" else "Low ${f.x.label.lowercase()}", if (f.x.binary) "With" else "High", good)
-            Text("ρ ${"%.2f".format(f.rho)} · ${f.strength.label.lowercase()} · ${f.n} days · ${lagText(f)}" + if (f.adjustedForWeekday) " · weekday-adjusted" else if (f.weekdayBound) " · tied to weekday" else "",
+            Text("ρ ${"%.2f".format(f.rho)} · ${f.strength.label.lowercase()} · ${f.n} days · ${lagText(f)}" +
+                (if (f.replicated == true) " · held in both halves" else "") + (if (f.detrended) " · trend-removed" else "") +
+                (if (f.adjustedForWeekday) " · weekday-adjusted" else if (f.weekdayBound) " · tied to weekday" else ""),
                 style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
         }
     }

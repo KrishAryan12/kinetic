@@ -60,6 +60,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import javax.inject.Inject
@@ -71,7 +74,11 @@ class DataViewModel @Inject constructor(
     private val repo: HealthRepository,
     explore: ExploreRepository,
     private val food: FoodRepository,
+    private val settings: dev.kinetic.local.Settings,
 ) : ViewModel() {
+    val stepGoal: StateFlow<Int> = settings.stepGoal.stateIn(viewModelScope, SharingStarted.Eagerly, 8000)
+    fun setStepGoal(v: Int) = viewModelScope.launch { settings.setStepGoal(v) }
+
     private val today = repo.today()
     val reports: StateFlow<Pair<Report, Report>?> = combine(explore.result, repo.activities(repo.dayStartMs(today.minusDays(70)), System.currentTimeMillis())) { r, acts ->
         r ?: return@combine null
@@ -179,6 +186,23 @@ fun DataRoute(onBack: () -> Unit, vm: DataViewModel = hiltViewModel()) {
             }
         }
         busy?.let { Text(it, style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = Space.m)) }
+
+        SectionLabel("Daily step goal")
+        val goal by vm.stepGoal.collectAsStateWithLifecycle()
+        KCard(Modifier.fillMaxWidth()) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("%,d steps".format(goal), style = KineticType.headline.copy(fontFeatureSettings = "tnum"), color = c.text, modifier = Modifier.weight(1f))
+                    listOf(-1000 to "−", 1000 to "+").forEach { (d, t) ->
+                        Box(Modifier.padding(start = Space.s).size(44.dp).clip(dev.kinetic.designsystem.Radius.pill).background(c.surfaceHigh)
+                            .pressable({ vm.setStepGoal(goal + d) }, if (d > 0) "Raise goal" else "Lower goal", scale = 0.9f), contentAlignment = Alignment.Center) {
+                            Text(t, style = KineticType.headline, color = c.text)
+                        }
+                    }
+                }
+                Text("Fills the step ring on the home-screen widget. Pick something you hit on a normal day, then nudge it.", style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(top = Space.s))
+            }
+        }
 
         SectionLabel("Reports")
         Segmented(listOf("Last week", "Last month"), which, { which = it }, Modifier.fillMaxWidth())

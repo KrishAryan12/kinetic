@@ -227,9 +227,21 @@ plus your corrections cover it until then. Tested in `CalendarTest`.
 - **Sleep the night after:** the mean asleep minutes after days with vs without a category, with a Welch t-test.
   Coloured only when p < 0.05.
 
-## Food v1 (`analytics/Food.kt`, `StarterFoods.kt`)
-- **The photo model (Gemini Nano, on device) only names dishes and portions.** The prompt forbids calories, and
-  any calories in its reply are ignored.
+## Food v2 (`analytics/Food.kt`, `StarterFoods.kt`)
+v2 changes from v1:
+- **The photo model (Gemini Nano, on device) now also estimates** calories and protein, carbs and fat for each
+  visible portion. The prompt gives size cues (26 cm plate, 150 g katori, 40 g roti) to anchor grams.
+- **Order of trust:** your saved dishes, then the starter table, then the model's estimate. A dish that matches a
+  table entry (score ≥ 0.5) always uses the table; the model's calories are ignored for it.
+- **Estimates** become an item marked "On-device AI estimate" with spread 0.35, only if plausible: 20–1500 g and
+  15–900 kcal per 100 g. Macros are kept only if 4P + 4C + 9F is within 35 % of the calories; otherwise they're
+  dropped and only calories are used. Confidence shown = model confidence × 0.8. Anything that fails these checks
+  is still asked about.
+- **Starter table v2:** about 130 dishes (Indian home food plus common global dishes, snacks and fruit).
+- **Portions:** one-tap ½×, 1×, 1½×, 2× of what the photo showed, plus the ¼-portion stepper.
+- Tested in `FoodV2Test`.
+
+v1 rules that still apply:
 - **Matching** a name to a dish uses word overlap (Jaccard) plus a containment bonus over each name and its
   aliases. An exact match scores 1. A score below 0.5 means "not in your table": Kinetic asks you rather than
   guessing. Your saved dishes get +0.05, so they win ties.

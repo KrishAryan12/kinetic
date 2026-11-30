@@ -60,6 +60,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.Color
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -100,10 +102,7 @@ fun FoodRoute(onBack: () -> Unit, onDone: () -> Unit, vm: FoodViewModel = hiltVi
         }
         when (val s = stage) {
             FoodStage.Pick -> PickStage(vm, takePhoto, pick, scan)
-            is FoodStage.Working -> Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(s.text, style = KineticType.bodyStrong, color = c.text)
-                Text("Nothing leaves your phone.", style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = Space.s))
-            }
+            is FoodStage.Working -> ScanningStage(s)
             is FoodStage.Confirm -> ConfirmStage(s, vm, scan)
             is FoodStage.Saved -> Column {
                 Text("Meal saved: about ${s.kcal.roundToInt()} kcal.", style = KineticType.headline, color = c.text)
@@ -135,7 +134,7 @@ private fun PickStage(vm: FoodViewModel, takePhoto: () -> Unit, pick: () -> Unit
     Spacer(Modifier.height(Space.m))
     Text(when (val m = model) {
         ModelState.Checking -> "Checking Gemini Nano…"
-        is ModelState.Ready -> "Photos are read on this phone by Gemini Nano" + (m.modelName?.let { " ($it)" } ?: "") + ". It names dishes and portions; calories come from Kinetic's food table."
+        is ModelState.Ready -> "Photos are read on this phone by Gemini Nano" + (m.modelName?.let { " ($it)" } ?: "") + ". It names each dish, weighs the portion and estimates calories and macros; known dishes use Kinetic's food table instead."
         ModelState.Downloadable -> "Gemini Nano needs a one-time download before it can read photos."
         is ModelState.Downloading -> "Downloading Gemini Nano… ${m.bytes / 1_000_000} MB"
         is ModelState.Unavailable -> "Photo reading is unavailable: ${m.reason} You can still add meals by hand."
@@ -169,8 +168,8 @@ private fun PickStage(vm: FoodViewModel, takePhoto: () -> Unit, pick: () -> Unit
         }
     }
     SectionLabel("About the numbers")
-    Text("Calories come from your saved dishes first, then Kinetic's starter table of typical home-style values. Those values are approximate and not lab-measured, so calories always show as a range. " +
-        "When you correct a dish or enter one, it's saved as yours and used from then on.", style = KineticType.micro, color = c.textFaint)
+    Text("Calories come from your saved dishes first, then Kinetic's food table of typical home-style values (about 130 dishes), then the on-device model's own estimate for anything else, marked as an AI estimate with a wider range. " +
+        "None of it is lab-measured, so calories always show as a range. When you correct a dish or enter one, it's saved as yours and used from then on.", style = KineticType.micro, color = c.textFaint)
 }
 
 @Composable
@@ -251,8 +250,9 @@ private fun ItemCard(item: MealItem, i: Int, vm: FoodViewModel, onReplace: () ->
                     Text(listOfNotNull(
                         item.recognisedAs?.takeIf { Food.norm(it) != Food.norm(item.dish.name) }?.let { "seen as \"$it\"" },
                         item.confidence?.let { "confidence ${(it * 100).roundToInt()}%" },
-                        item.dish.source.label,
-                    ).joinToString(" · "), style = KineticType.micro, color = c.textDim)
+                    ).joinToString(" · ").ifEmpty { " " }, style = KineticType.micro, color = c.textDim)
+                    Text(item.dish.source.label, style = KineticType.micro, color = if (item.dish.source == dev.kinetic.analytics.FoodSource.ESTIMATE) c.accent else c.textFaint)
+                    if (item.protein + item.carbs + item.fat > 0) Text("P ${item.protein.roundToInt()} · C ${item.carbs.roundToInt()} · F ${item.fat.roundToInt()} g", style = KineticType.micro, color = c.textFaint)
                 }
                 Text("${item.kcalLow.roundToInt()}–${item.kcalHigh.roundToInt()}", style = KineticType.label.copy(fontFeatureSettings = "tnum"), color = c.text)
                 Text(" kcal", style = KineticType.micro, color = c.textDim)
@@ -266,11 +266,52 @@ private fun ItemCard(item: MealItem, i: Int, vm: FoodViewModel, onReplace: () ->
                 }
                 Stepper("+") { vm.setGrams(i, item.grams + item.dish.portionGrams / 4) }
             }
+            // One-tap portion multiples of what the photo showed.
+            val base = remember(item.dish.id) { item.grams }
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.xs), modifier = Modifier.padding(top = Space.s)) {
+                listOf(0.5 to "½×", 1.0 to "1×", 1.5 to "1½×", 2.0 to "2×").forEach { (k, label) ->
+                    val on = kotlin.math.abs(item.grams - base * k) < 0.5
+                    Box(Modifier.weight(1f).clip(Radius.pill).background(if (on) c.accent.copy(alpha = 0.14f) else c.surfaceHigh)
+                        .pressable({ vm.setMultiple(i, base, k) }, "$label portion").padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                        Text(label, style = KineticType.label, color = if (on) c.accent else c.textDim)
+                    }
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.l), modifier = Modifier.padding(top = Space.s)) {
                 Text("Not this", style = KineticType.label, color = c.textDim, modifier = Modifier.pressable(onReplace, "Change dish"))
                 Text("Remove", style = KineticType.label, color = c.textDim, modifier = Modifier.pressable({ vm.remove(i) }, "Remove ${item.dish.name}"))
             }
         }
+    }
+}
+
+/** The photo with a champagne scan line sweeping over it while Gemini Nano reads the plate on device. */
+@Composable
+private fun ScanningStage(s: FoodStage.Working) {
+    val c = Kinetic.colors
+    val reduced = Kinetic.reducedMotion
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "scan")
+    val k by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "k")
+    val dots by t.animateFloat(0f, 3.99f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1200, easing = androidx.compose.animation.core.LinearEasing)), label = "dots")
+    Column(Modifier.fillMaxWidth().padding(vertical = Space.l), horizontalAlignment = Alignment.CenterHorizontally) {
+        s.photo?.let { f ->
+            val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f) {
+                value = withContext(Dispatchers.IO) { runCatching { android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(f)) { d, info, _ -> d.setTargetSampleSize(maxOf(1, info.size.width / 800)) }.asImageBitmap() }.getOrNull() }
+            }
+            Box(Modifier.fillMaxWidth().height(260.dp).clip(Radius.card).background(c.surface)) {
+                bmp?.let { Image(it, "Meal photo", Modifier.fillMaxWidth().height(260.dp), contentScale = ContentScale.Crop) }
+                androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(260.dp)) {
+                    drawRect(Color.Black.copy(alpha = 0.35f))
+                    val y = size.height * (if (reduced) 0.5f else k)
+                    drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, c.accent.copy(alpha = 0.28f), Color.Transparent), startY = y - 60f, endY = y + 60f), topLeft = androidx.compose.ui.geometry.Offset(0f, y - 60f), size = androidx.compose.ui.geometry.Size(size.width, 120f))
+                    drawLine(c.accentHi, androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), 2.dp.toPx())
+                }
+            }
+            Spacer(Modifier.height(Space.l))
+        }
+        Text(s.text + ".".repeat(if (reduced) 3 else dots.toInt()), style = KineticType.headline, color = c.text)
+        Text("Naming dishes, weighing portions, estimating calories. Nothing leaves your phone.", style = KineticType.label, color = c.textDim,
+            textAlign = TextAlign.Center, modifier = Modifier.padding(top = Space.s))
     }
 }
 

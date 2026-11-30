@@ -7,7 +7,7 @@ package dev.kinetic.analytics
  * Columns: id, name, aliases, kcal, protein, carbs, fat (per 100 g), portion name, portion grams, spread.
  */
 object StarterFoods {
-    const val VERSION = 1
+    const val VERSION = 2
     private fun d(id: String, name: String, aliases: String, kcal: Double, p: Double, c: Double, f: Double, portion: String, g: Double, spread: Double = 0.25) =
         Dish("s:$id", name, aliases.split(',').map { it.trim() }.filter { it.isNotEmpty() }, kcal, p, c, f, portion, g, spread, FoodSource.STARTER)
 
@@ -110,5 +110,51 @@ object StarterFoods {
         d("pizza", "Pizza", "cheese pizza", 265.0, 11.0, 33.0, 10.0, "2 slices (200 g)", 200.0, 0.3),
         d("burger", "Burger", "veg burger, chicken burger", 250.0, 11.0, 28.0, 10.5, "1 burger (180 g)", 180.0, 0.3),
         d("nuts", "Mixed nuts", "almonds, cashews, peanuts, badam, kaju", 600.0, 20.0, 20.0, 50.0, "1 handful (30 g)", 30.0, 0.15),
+        // v2 additions: common dishes beyond the first table (typical values, approximate).
+        d("paneer_tikka", "Paneer tikka", "tandoori paneer", 260.0, 15.0, 6.0, 19.0, "6 pieces (150 g)", 150.0, 0.25),
+        d("chicken_tikka", "Chicken tikka", "chicken kebab, reshmi kebab, seekh kebab", 180.0, 25.0, 4.0, 7.0, "6 pieces (150 g)", 150.0, 0.25),
+        d("aloo_tikki", "Aloo tikki", "potato patty, tikki", 210.0, 4.0, 28.0, 9.5, "2 tikkis (120 g)", 120.0, 0.3),
+        d("chaat", "Chaat", "papdi chaat, dahi puri, sev puri", 220.0, 5.0, 30.0, 9.0, "1 plate (150 g)", 150.0, 0.35),
+        d("bhel", "Bhel puri", "bhel", 190.0, 5.0, 33.0, 4.5, "1 plate (120 g)", 120.0, 0.3),
+        d("sabudana_khichdi", "Sabudana khichdi", "sago khichdi", 210.0, 3.5, 35.0, 7.0, "1 plate (200 g)", 200.0, 0.3),
+        d("thepla", "Thepla", "methi thepla", 300.0, 8.0, 42.0, 11.0, "2 theplas (80 g)", 80.0, 0.25),
+        d("chilla", "Besan chilla", "chilla, cheela, moong dal chilla, pesarattu", 190.0, 9.0, 22.0, 7.0, "2 chillas (150 g)", 150.0, 0.3),
+        d("sprouts", "Sprouts salad", "moong sprouts, chana chaat", 110.0, 7.5, 17.0, 1.5, "1 bowl (150 g)", 150.0, 0.25),
+        d("chicken_breast", "Grilled chicken breast", "grilled chicken, chicken breast, roast chicken", 165.0, 31.0, 0.0, 3.6, "1 breast (150 g)", 150.0, 0.15),
+        d("grilled_fish", "Grilled fish", "baked fish, salmon, grilled salmon", 180.0, 24.0, 0.0, 9.0, "1 fillet (150 g)", 150.0, 0.25),
+        d("scrambled_eggs", "Scrambled eggs", "egg bhurji, anda bhurji", 170.0, 11.0, 2.0, 13.0, "2 eggs (120 g)", 120.0, 0.25),
+        d("pasta_red", "Pasta in tomato sauce", "pasta, spaghetti, penne arrabbiata, red sauce pasta", 150.0, 5.0, 25.0, 3.5, "1 plate (250 g)", 250.0, 0.3),
+        d("pasta_white", "Pasta in cream sauce", "alfredo, white sauce pasta, mac and cheese", 210.0, 7.0, 24.0, 9.5, "1 plate (250 g)", 250.0, 0.35),
+        d("noodles", "Stir-fried noodles", "hakka noodles, chow mein, noodles", 175.0, 4.5, 26.0, 6.0, "1 plate (250 g)", 250.0, 0.35),
+        d("ramen", "Ramen", "noodle soup", 90.0, 4.0, 12.0, 3.0, "1 bowl (500 g)", 500.0, 0.35),
+        d("sushi", "Sushi", "maki, nigiri", 150.0, 6.0, 28.0, 1.5, "6 pieces (160 g)", 160.0, 0.25),
+        d("fries", "French fries", "fries, chips (fries)", 312.0, 3.4, 41.0, 15.0, "1 medium (115 g)", 115.0, 0.25),
+        d("steak", "Steak", "beef steak", 250.0, 26.0, 0.0, 17.0, "1 steak (200 g)", 200.0, 0.25),
+        d("wrap", "Wrap", "roll, kathi roll, frankie, burrito", 230.0, 9.0, 28.0, 9.0, "1 wrap (200 g)", 200.0, 0.3),
+        d("shawarma", "Shawarma", "chicken shawarma", 225.0, 13.0, 21.0, 10.0, "1 roll (220 g)", 220.0, 0.3),
+        d("tacos", "Tacos", "taco", 215.0, 10.0, 20.0, 10.5, "2 tacos (150 g)", 150.0, 0.3),
+        d("falafel", "Falafel", "falafel wrap", 330.0, 13.0, 32.0, 18.0, "4 pieces (100 g)", 100.0, 0.3),
+        d("hummus", "Hummus", "houmous", 175.0, 8.0, 14.0, 10.0, "3 tbsp (60 g)", 60.0, 0.2),
+        d("caesar_salad", "Caesar salad", "chicken caesar", 160.0, 9.0, 7.0, 11.0, "1 bowl (220 g)", 220.0, 0.35),
+        d("quinoa_bowl", "Quinoa bowl", "quinoa salad, grain bowl, buddha bowl", 140.0, 5.0, 19.0, 5.0, "1 bowl (300 g)", 300.0, 0.3),
+        d("veg_soup", "Vegetable soup", "tomato soup, clear soup, sweet corn soup", 45.0, 1.5, 7.0, 1.2, "1 bowl (250 ml)", 250.0, 0.35),
+        d("chicken_soup", "Chicken soup", "chicken broth, manchow soup", 55.0, 4.5, 4.5, 2.0, "1 bowl (250 ml)", 250.0, 0.35),
+        d("pancakes", "Pancakes", "pancake, dosa pancake", 227.0, 6.0, 28.0, 10.0, "3 small (120 g)", 120.0, 0.3),
+        d("cereal", "Cereal with milk", "cornflakes, muesli, granola", 110.0, 3.5, 18.0, 2.5, "1 bowl (250 g)", 250.0, 0.3),
+        d("yogurt_bowl", "Yogurt with fruit", "greek yogurt, parfait", 95.0, 5.0, 12.0, 2.8, "1 bowl (200 g)", 200.0, 0.3),
+        d("protein_shake", "Protein shake", "whey shake, protein smoothie", 60.0, 9.0, 3.5, 1.0, "1 shaker (350 ml)", 350.0, 0.25),
+        d("smoothie", "Fruit smoothie", "smoothie, banana shake, milkshake", 75.0, 2.5, 13.0, 1.6, "1 glass (300 ml)", 300.0, 0.3),
+        d("pb_toast", "Peanut butter toast", "peanut butter sandwich", 340.0, 12.0, 33.0, 18.0, "1 toast (60 g)", 60.0, 0.25),
+        d("avocado_toast", "Avocado toast", "avo toast", 210.0, 5.0, 20.0, 12.5, "1 toast (120 g)", 120.0, 0.3),
+        d("croissant", "Croissant", "butter croissant", 406.0, 8.0, 46.0, 21.0, "1 croissant (60 g)", 60.0, 0.2),
+        d("cake", "Cake", "pastry, cupcake, brownie", 370.0, 5.0, 50.0, 17.0, "1 slice (80 g)", 80.0, 0.3),
+        d("cookies", "Cookies", "cookie, choco chip", 480.0, 6.0, 64.0, 23.0, "3 cookies (45 g)", 45.0, 0.2),
+        d("dark_chocolate", "Dark chocolate", "chocolate", 550.0, 7.0, 45.0, 35.0, "4 squares (40 g)", 40.0, 0.15),
+        d("dates", "Dates", "khajur", 280.0, 2.5, 75.0, 0.4, "3 dates (25 g)", 25.0, 0.15),
+        d("orange", "Orange", "santra, mosambi", 47.0, 0.9, 12.0, 0.1, "1 medium (150 g)", 150.0, 0.15),
+        d("grapes", "Grapes", "angoor", 69.0, 0.7, 18.0, 0.2, "1 cup (150 g)", 150.0, 0.15),
+        d("papaya", "Papaya", "papita", 43.0, 0.5, 11.0, 0.3, "1 cup (150 g)", 150.0, 0.15),
+        d("watermelon", "Watermelon", "tarbooz", 30.0, 0.6, 7.5, 0.2, "2 cups (300 g)", 300.0, 0.15),
+        d("chikki", "Chikki", "peanut chikki", 520.0, 13.0, 55.0, 27.0, "1 piece (30 g)", 30.0, 0.2),
     )
 }

@@ -1,6 +1,20 @@
-# Kinetic design system v3: "Noir"
+# Kinetic design system v4: "Noir", calmer
 
 The aim is quiet luxury. The data leads and the chrome recedes.
+
+**v4 changes.** v3 gave every metric its own saturated hue, and screens with several metrics looked busy. v4 keeps
+one accent and makes everything else tonal:
+- Data colours sit close to the champagne and to neutral ink: recovery `#E6CF9F`, sleep `#AEB3CC`, strain
+  `#C9A27E`, food `#D9C8A2`, heart `#CF9590`. Sleep stages run from `#DCD6CB` (awake) to `#4C5372` (deep).
+- States are muted: ok `#A9C4AE`, warn `#D9BC82`, bad `#D49186`.
+- Quick actions, Live zones, the live spark and Explore effects use the accent or ink, not a colour per thing.
+- **Transitions** (`Transitions.kt`): pushing a screen scales the old one back to 97 % and fades it while the new one
+  grows in from 92 % (depth, 420 ms emphasized easing); back reverses it, and predictive back is on. Switching tabs
+  fades through (out 90 ms, in 210 ms with a slight scale). Reduced motion turns all of it into plain fades.
+- **Entry:** on a cold start the mark draws itself (ring, then heartbeat, 760 ms), the wordmark rises, and the app
+  scales up from 94 % underneath as the mark lifts away. Skipped with reduced motion or when opened from a shortcut.
+
+The v3 tables below still describe surfaces, type and motion; the signal colours in them are superseded.
 
 | Token | Value | Use |
 |---|---|---|

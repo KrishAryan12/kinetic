@@ -33,8 +33,8 @@ interface FoodRecognizer {
 
 /**
  * Gemini Nano through the ML Kit GenAI Prompt API (docs read 2026-11-30, genai-prompt 1.0.0-beta4).
- * On device only; needs the app in the foreground and is subject to a per-app quota. The model names dishes and
- * portions; calories never come from it (see Food.PROMPT and Food.match).
+ * On device only; needs the app in the foreground and is subject to a per-app quota. The model names dishes, weighs
+ * portions and estimates calories; table values win whenever a dish is known (see Food.PROMPT and Food.match).
  */
 class NanoFoodRecognizer : FoodRecognizer {
     private val model by lazy { Generation.getClient() }
@@ -63,7 +63,7 @@ class NanoFoodRecognizer : FoodRecognizer {
         val t0 = System.currentTimeMillis()
         val scaled = scale(photo, 1024)
         val res = model.generateContent(generateContentRequest(ImagePart(scaled), TextPart(Food.PROMPT)) {
-            temperature = 0.1f; topK = 10; maxOutputTokens = 400
+            temperature = 0.1f; topK = 10; maxOutputTokens = 700
         })
         val text = res.candidates.firstOrNull()?.text.orEmpty()
         Recognition.Ok(Food.parse(text), text, name(), System.currentTimeMillis() - t0)
