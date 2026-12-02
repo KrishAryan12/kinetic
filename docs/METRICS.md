@@ -227,6 +227,19 @@ plus your corrections cover it until then. Tested in `CalendarTest`.
 - **Sleep the night after:** the mean asleep minutes after days with vs without a category, with a Welch t-test.
   Coloured only when p < 0.05.
 
+## Coach v1 (`analytics/Coach.kt`)
+Own heuristic, not medical advice. Tested in `CoachTest`.
+- **Body signals:** resting HR, HRV (log scale), breathing rate and skin temperature each get a robust z against
+  your 60-day baseline (median and 1.4826 × MAD, at least 14 days). A signal is "off" at ≥ 1.5 σ on its
+  unfavourable side. One alone is shown; two or more is the pattern called out.
+- **Level:** recovery ≥ 67 → Go, 34–66 → Steady, < 34 → Easy, no score → Steady. One step down for each of: two or
+  more body signals off, sleep debt > 3 h over 7 nights, acute:chronic load ratio > 1.5 (from Explore's last run).
+  Two or more signals off also caps the day at Steady. Never below Recover.
+- **Target bands** (active zone minutes, Google's measure, so progress is live): Recover 0–10, Easy 10–25,
+  Steady 25–45, Go 45–75.
+- **Lights out** = wake − sleep need − min(debt ÷ 4, 45 min) − 15 min to fall asleep. Wake is tomorrow's first
+  event when the calendar brief knows it, otherwise the median wake time of recent main sleeps (needs 3).
+
 ## Food v2 (`analytics/Food.kt`, `StarterFoods.kt`)
 v2 changes from v1:
 - **The photo model (Gemini Nano, on device) now also estimates** calories and protein, carbs and fat for each

@@ -102,6 +102,7 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
         activity = { nav.navigate("editor?kind=ACTIVITY&type=none") },
         live = { nav.navigate("live") },
         guide = { nav.navigate("guide") },
+        reports = { nav.navigate("data") },
     )
     val openActivity: (String) -> Unit = { key -> nav.navigate("activity/" + android.net.Uri.encode(key)) }
     val logNav = LogNav(

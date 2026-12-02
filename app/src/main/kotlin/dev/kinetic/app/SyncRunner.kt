@@ -6,7 +6,9 @@ import dev.kinetic.health.FakeWriter
 import dev.kinetic.health.WriteBackEngine
 import dev.kinetic.local.RoomWriteStore
 import kotlinx.coroutines.flow.first
+import android.util.Log
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.withLock
 import dev.kinetic.health.HealthApi
 import dev.kinetic.health.SyncEngine
@@ -39,21 +41,39 @@ class SyncRunner @Inject constructor(
      * Light pass over [liveTypes] only: no backfill, no raw payloads, no retention. Signed-out or consent-needed
      * states are left for the full sync (this never prompts). Returns false when it was skipped.
      */
-    suspend fun live(trigger: String): Boolean = lock.withLock {
+    suspend fun live(trigger: String): Boolean {
+        // A full sync already covers these types and refreshes the widget at its end; never queue behind it (queued
+        // live jobs used to run past their time limit, and Android then restricts the app's background work).
+        if (!lock.tryLock()) { Log.i(TAG, "live:$trigger skipped, full sync running"); return false }
+        try {
+            return withTimeoutOrNull(LIVE_BUDGET_MS) { liveLocked(trigger) } ?: false.also { Log.w(TAG, "live:$trigger timed out") }
+        } finally { lock.unlock() }
+    }
+
+    private suspend fun liveLocked(trigger: String): Boolean {
+        val t0 = System.currentTimeMillis()
         val fake = settings.isFake()
         // A fresh process starts Unknown and signs in silently on the first token; only a pending consent stops us.
-        if (!fake && auth.state.value is dev.kinetic.health.AuthState.NeedsConsent) return@withLock false
-        val db = holder.get(fake)
+        Log.i(TAG, "live:$trigger start")
+        if (!fake && auth.state.value is dev.kinetic.health.AuthState.NeedsConsent) { Log.i(TAG, "live:$trigger skipped, consent needed"); return false }
+        // In the background Android may stop this job mid-fetch and freeze the process. Repaint the widget from what's
+        // already stored first, so it never shows older data than the database has.
+        val db = holder.get(fake) // first: every repository flow waits for an open database
+        if (trigger != "foreground") runCatching { widget.refresh() }
         val store = RoomSyncStore(db)
         val source = if (fake) FakeHealthSource(ZoneId.systemDefault()) else HealthApi(http, { auth.token() })
         val engine = SyncEngine(source, store, { ZoneId.systemDefault() }, { System.currentTimeMillis() })
-        val rep = engine.run(liveTypes, backfillChunks = 0, storeRaw = false)
+        // 90 minutes, not the full sync's 6 hours: re-fetching 6 h of heart rate every minute was thousands of
+        // points parsed and rewritten into the encrypted database each time. The hourly full sync keeps the 6 h net.
+        val rep = engine.run(liveTypes, backfillChunks = 0, storeRaw = false, sampleOverlapMs = LIVE_OVERLAP_MS)
         val records = rep.results.sumOf { it.records }
         db.dao().insertRun(SyncRunEntity(startedMs = rep.startedMs, finishedMs = rep.finishedMs, trigger = "live:$trigger", fake = fake,
             records = records, errorCount = rep.errors.size, authRequired = rep.authRequired, summary = "$records records (live)"))
         db.dao().pruneLiveRuns(System.currentTimeMillis() - 86_400_000L)
+        val t1 = System.currentTimeMillis()
         runCatching { widget.refresh() }
-        !rep.authRequired
+        Log.i(TAG, "live:$trigger $records records, fetch ${t1 - t0} ms, widget ${System.currentTimeMillis() - t1} ms")
+        return !rep.authRequired
     }
 
     suspend fun run(trigger: String, backfillChunks: Int = 3): Boolean = lock.withLock { runLocked(trigger, backfillChunks) }
@@ -64,7 +84,10 @@ class SyncRunner @Inject constructor(
         val store = RoomSyncStore(db)
         val source = if (fake) FakeHealthSource(ZoneId.systemDefault()) else HealthApi(http, { auth.token() })
         val engine = SyncEngine(source, store, { ZoneId.systemDefault() }, { System.currentTimeMillis() })
-        val rep = engine.run(HealthType.entries.toList(), backfillChunks = backfillChunks, storeRaw = true)
+        val t0 = System.currentTimeMillis()
+        // Time-boxed under WorkManager's 10-minute limit. Progress is saved per type, so a cut-short run resumes.
+        val rep = withTimeoutOrNull(if (trigger in FOREGROUND_TRIGGERS) FULL_BUDGET_MS else BACKGROUND_BUDGET_MS) { engine.run(HealthType.entries.toList(), backfillChunks = backfillChunks, storeRaw = true) }
+            ?: dev.kinetic.health.SyncReport(t0, System.currentTimeMillis(), emptyList()).also { Log.w(TAG, "$trigger sync hit its time budget") }
         val wrote = write()
         val compacted = runCatching { store.applyRetention(System.currentTimeMillis()) }.getOrDefault(0)
         val records = rep.results.sumOf { it.records }
@@ -82,7 +105,18 @@ class SyncRunner @Inject constructor(
             )
         )
         runCatching { widget.refresh() }
+        Log.i(TAG, "$trigger sync $records records in ${System.currentTimeMillis() - t0} ms")
         return !rep.authRequired
+    }
+
+    private companion object {
+        const val TAG = "Kinetic"
+        const val LIVE_OVERLAP_MS = 90 * 60_000L
+        const val LIVE_BUDGET_MS = 90_000L
+        const val FULL_BUDGET_MS = 7 * 60_000L
+        /** Background runs are expedited jobs, which Android stops after a few minutes; stop cleanly before that. */
+        const val BACKGROUND_BUDGET_MS = 150_000L
+        val FOREGROUND_TRIGGERS = setOf("open", "manual", "after-consent")
     }
 
     /**

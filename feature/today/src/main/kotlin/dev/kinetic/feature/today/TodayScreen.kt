@@ -77,6 +77,7 @@ data class TodayNav(
     val activity: () -> Unit = {},
     val live: () -> Unit = {},
     val guide: () -> Unit = {},
+    val reports: () -> Unit = {},
 )
 
 fun KineticColors.of(s: Signal): Color = when (s) {
@@ -197,6 +198,10 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                 Stat("HRV", hrv.today?.let { fmt(it, 0) }, "ms", c.recovery, Modifier.weight(1f)) { nav.metric("hrv") }
                 Stat("Resting", rhr.today?.let { fmt(it, 0) }, "bpm", c.heart, Modifier.weight(1f)) { nav.metric("rhr") }
             }
+
+            // Coach: what to do with today, and when to sleep tonight.
+            CoachCard(u, nav.recovery, Modifier.padding(top = Space.s).reveal(3))
+            u.week?.let { WeekCard(it, nav.reports, Modifier.padding(top = Space.s).reveal(3)) }
 
             // Heart now and energy: the numbers that move through the day.
             HeartNowCard(u, nav.live, Modifier.padding(top = Space.s).reveal(3))

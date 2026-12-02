@@ -208,7 +208,11 @@ fun RecoveryRoute(onBack: () -> Unit, vm: TodayViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = Kinetic.colors
     DetailScaffold("Recovery", onBack, c.recovery) {
-        val u = ui as? TodayUi.Ready ?: run { Text("No data yet.", style = KineticType.label, color = c.textDim); return@DetailScaffold }
+        val u = ui as? TodayUi.Ready ?: run {
+            Text(if (ui is TodayUi.Loading) "Working out today's recovery…" else "No recovery data yet. It needs a synced night of sleep and vitals.",
+                style = KineticType.label, color = c.textDim)
+            return@DetailScaffold
+        }
         val r = u.facts.recovery
         Column(Modifier.fillMaxWidth().reveal(1), horizontalAlignment = Alignment.CenterHorizontally) {
             RecoveryGauge(r, size = 200.dp)

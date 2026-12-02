@@ -75,7 +75,12 @@ class AuthManager(private val context: Context, private val clock: () -> Long = 
     suspend fun token(): String = mutex.withLock {
         cached?.takeIf { clock() - cachedAt < TOKEN_TTL_MS }?.let { return it }
         val r = try {
-            Identity.getAuthorizationClient(context).authorize(request(readScopes)).await()
+            // Bounded: in a restricted background process Play services can stall, and a hung token held the sync lock.
+            // A timeout is transient (try again next run), not a sign-in problem, so it doesn't change the auth state.
+            kotlinx.coroutines.withTimeoutOrNull(15_000) { Identity.getAuthorizationClient(context).authorize(request(readScopes)).await() }
+                ?: throw java.io.IOException("authorize timed out")
+        } catch (e: java.io.IOException) {
+            throw e
         } catch (e: Exception) {
             _state.value = AuthState.Error(e.message ?: e.javaClass.simpleName)
             throw AuthRequiredException("authorize failed: ${e.message}")

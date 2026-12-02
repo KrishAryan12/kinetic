@@ -34,7 +34,7 @@ object AppModule {
     @Provides @Singleton fun explore(h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, s: Settings, cal: dev.kinetic.local.CalendarRepository) =
         dev.kinetic.local.ExploreRepository(h, r, s, cal.features)
     @Provides @Singleton fun http(): OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+        .connectTimeout(10, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).callTimeout(45, TimeUnit.SECONDS).build()
 }
 
 @Module

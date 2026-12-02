@@ -7,6 +7,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -148,5 +149,94 @@ private fun EnergyRow(label: String, v: Double?, top: Double, color: Color) {
         }
         Text(v?.let { "%,d".format(it.roundToInt()) } ?: "—", style = KineticType.figure, color = if (v == null) c.textFaint else c.text,
             modifier = Modifier.width(64.dp).padding(start = Space.s), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+    }
+}
+
+/**
+ * Coach: the day's intensity with live zone-minute progress, the reasons behind it, any body signals off your
+ * normal, and tonight's lights-out. Own heuristic (Coach v1), never medical advice.
+ */
+@Composable
+fun CoachCard(u: TodayUi.Ready, onWhy: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Kinetic.colors
+    val p = u.coach ?: return
+    Card(modifier.fillMaxWidth(), onClick = onWhy, label = "Today's plan") {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Eyebrow("Today's plan", Modifier.weight(1f))
+                Text("${p.target.first}–${p.target.last} zone min", style = KineticType.micro, color = c.textFaint)
+            }
+            Spacer(Modifier.height(Space.s))
+            Text(p.level.label, style = KineticType.headline, color = c.accent)
+            Text(p.level.line, style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = 2.dp))
+            Spacer(Modifier.height(Space.m))
+            // Progress against the top of the band, with a tick where the band starts.
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(Radius.pill).background(c.line)) {
+                p.progress?.let { Box(Modifier.fillMaxWidth(it.coerceAtLeast(0.02f)).height(6.dp).clip(Radius.pill).background(c.accent)) }
+            }
+            Text(p.status, style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(top = 6.dp))
+            if (p.offSignals.isNotEmpty()) {
+                Spacer(Modifier.height(Space.m))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(6.dp).clip(Radius.pill).background(c.warn))
+                    Text("  Body signals: " + p.offSignals.joinToString(", ") { it.text.replaceFirstChar(Char::lowercase) }.replaceFirstChar(Char::uppercase),
+                        style = KineticType.micro, color = c.text)
+                }
+                if (p.offSignals.size >= 2) Text("Several signals moving together can come with strain, poor sleep or getting ill. Worth an easier day and an early night.",
+                    style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = 2.dp))
+            }
+            Text("Why: " + p.reasons.joinToString(" · "), style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
+            u.bed?.let { b ->
+                Spacer(Modifier.height(Space.m))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+                Spacer(Modifier.height(Space.m))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f)) {
+                        Eyebrow("Lights out")
+                        Text(b.reason, style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    Text(java.time.Instant.ofEpochMilli(b.lightsOutMs).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")),
+                        style = KineticType.figureLarge, color = c.text)
+                }
+                val left = b.lightsOutMs - u.nowMs
+                if (left in 1..3 * 3_600_000L) Text("in ${left / 3_600_000} h ${(left / 60_000) % 60} min", style = KineticType.micro, color = c.accent, modifier = Modifier.align(Alignment.End))
+            }
+        }
+    }
+}
+
+/** Last week in a few lines, Monday to Wednesday: the report's highlights and its biggest changes. */
+@Composable
+fun WeekCard(r: dev.kinetic.analytics.Report, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val c = Kinetic.colors
+    Card(modifier.fillMaxWidth(), onClick = onOpen, label = "Open last week's report") {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Eyebrow("Your week", Modifier.weight(1f))
+                Text(r.from.format(java.time.format.DateTimeFormatter.ofPattern("d MMM")) + " – " + r.to.format(java.time.format.DateTimeFormatter.ofPattern("d MMM")),
+                    style = KineticType.micro, color = c.textFaint)
+            }
+            Spacer(Modifier.height(Space.s))
+            if (r.highlights.isEmpty()) Text("A steady week: nothing moved much. Steady is a result too.", style = KineticType.label, color = c.text)
+            r.highlights.take(3).forEach { h ->
+                Row(Modifier.padding(top = 4.dp)) {
+                    Text("•  ", style = KineticType.label, color = c.accent)
+                    Text(h, style = KineticType.label, color = c.text)
+                }
+            }
+            val moved = r.lines.filter { it.change != null && it.tone != 0 }.take(3)
+            if (moved.isNotEmpty()) {
+                Spacer(Modifier.height(Space.m))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                    moved.forEach { l ->
+                        Column(Modifier.weight(1f)) {
+                            Text(l.label, style = KineticType.micro, color = c.textDim, maxLines = 1)
+                            Text(l.change!!, style = KineticType.label, color = if (l.tone > 0) c.ok else c.bad, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Text("Full report ›", style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(top = Space.m))
+        }
     }
 }

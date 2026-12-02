@@ -161,6 +161,10 @@ interface KineticDao {
     /** Highest heart rate in the data since [fromMs] (full-detail samples and per-minute maxima). */
     @Query("SELECT MAX(v) FROM (SELECT MAX(value) AS v FROM sample WHERE type = :type AND startMs >= :fromMs UNION ALL SELECT MAX(max) AS v FROM minute_agg WHERE type = :type AND minuteStartMs >= :fromMs)")
     fun observeMax(type: String, fromMs: Long): Flow<Double?>
+
+    /** One-shot [observeMax]: the scan is long (months of samples), so it's never re-run on every write. */
+    @Query("SELECT MAX(v) FROM (SELECT MAX(value) AS v FROM sample WHERE type = :type AND startMs >= :fromMs UNION ALL SELECT MAX(max) AS v FROM minute_agg WHERE type = :type AND minuteStartMs >= :fromMs)")
+    suspend fun maxOnce(type: String, fromMs: Long): Double?
 }
 
 /** Fingerprint of one day's samples of one type. */

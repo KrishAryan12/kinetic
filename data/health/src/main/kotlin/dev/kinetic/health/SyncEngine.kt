@@ -56,11 +56,12 @@ class SyncEngine(
     private val hour = 3_600_000L
     private val day = 24 * hour
 
-    suspend fun run(types: List<HealthType>, backfillChunks: Int = 3, storeRaw: Boolean = true): SyncReport {
+    /** [sampleOverlapMs] overrides the sample re-fetch overlap for this run (the live pass uses a short one). */
+    suspend fun run(types: List<HealthType>, backfillChunks: Int = 3, storeRaw: Boolean = true, sampleOverlapMs: Long? = null): SyncReport {
         val started = clock()
         val results = mutableListOf<TypeResult>()
         try {
-            for (t in types) results += incremental(t, storeRaw)
+            for (t in types) results += incremental(t, storeRaw, sampleOverlapMs)
             if (backfillChunks > 0) for (t in types) {
                 var n = 0
                 repeat(backfillChunks) { n += backfillChunk(t) }
@@ -74,11 +75,12 @@ class SyncEngine(
         })
     }
 
-    suspend fun incremental(type: HealthType, storeRaw: Boolean = true): TypeResult {
+    suspend fun incremental(type: HealthType, storeRaw: Boolean = true, sampleOverlapMs: Long? = null): TypeResult {
         val st = store.state(type) ?: TypeSyncState(type)
         val now = clock()
         if (st.unsupported && (st.lastErrorMs ?: 0) > now - day) return TypeResult(type, 0, "unsupported: ${st.lastError}")
-        val overlap = (if (type.shape == Shape.SESSION || type.shape == Shape.DAILY) config.sessionOverlapHours else config.sampleOverlapHours) * hour
+        val overlap = if (type.shape == Shape.SESSION || type.shape == Shape.DAILY) config.sessionOverlapHours * hour
+            else sampleOverlapMs ?: (config.sampleOverlapHours * hour)
         val from = (st.syncedUntilMs ?: (now - config.initialLookbackDays * day)) - overlap
         val r = fetchWindow(type, st, from, now, storeRaw, detectDeletions = true)
         val next = r.state.copy(

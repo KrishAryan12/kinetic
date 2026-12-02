@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
@@ -48,6 +49,10 @@ sealed interface TodayUi {
         val rhrBase: Double? = null,
         val hrMax: Double? = null,
         val stepGoal: Int = 8000,
+        val coach: dev.kinetic.analytics.Coach.Plan? = null,
+        val bed: dev.kinetic.analytics.Coach.Bed? = null,
+        /** Last week's story, shown Monday to Wednesday. */
+        val week: dev.kinetic.analytics.Report? = null,
     ) : TodayUi
 }
 
@@ -61,40 +66,90 @@ class TodayData @Inject constructor(
     private val repo: HealthRepository,
     private val logs: LogRepository,
     private val cal: dev.kinetic.local.CalendarRepository,
+    private val explore: dev.kinetic.local.ExploreRepository,
 ) {
+    /**
+     * One shared computation per date for every screen (Today, Recovery, ...). Each screen used to build its own
+     * 75-day pipeline, so opening Recovery recomputed everything and showed nothing until it finished.
+     */
+    private val appScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    private val shared = java.util.concurrent.ConcurrentHashMap<LocalDate, Flow<TodayUi>>()
+
     fun today(): LocalDate = repo.today()
 
     /** Facts without the calendar plan. Pass [scope] to share the heavy queries between collectors. */
-    fun core(date: LocalDate, scope: CoroutineScope? = null): Flow<TodayUi> {
+    /**
+     * [light] is the widget's variant: two days of steps instead of 75 and only the last 3 hours of heart rate, so a
+     * cold background process builds it in well under a second.
+     */
+    fun core(date: LocalDate, scope: CoroutineScope? = null, light: Boolean = false): Flow<TodayUi> {
         val start = repo.dayStartMs(date); val end = repo.dayStartMs(date.plusDays(1))
         val days = 75
-        val vitals: Flow<Map<String, List<DayValue>>> = combine(Metrics.vitals.map { d -> repo.daily(d.type!!, days, date).map { d.key to it } }) { it.toMap() }
-        val series = combine(vitals, repo.sleepMinutes(days, date), repo.dailySum(HealthType.STEPS, days, date)) { v, s, st -> v + ("sleep" to s) + ("steps" to st) }
-        val lastNight = repo.nights(1, date).map { ns ->
+        val stepDays = if (light) 2 else days
+        val hrFrom = if (light) maxOf(start, System.currentTimeMillis() - 3 * 3_600_000L) else start
+        val t0 = System.currentTimeMillis()
+        fun <T> Flow<T>.timed(name: String): Flow<T> = if (!light) this else {
+            var first = true
+            onEach { if (first) { first = false; android.util.Log.i("Kinetic", "widget build: $name ${System.currentTimeMillis() - t0} ms") } }
+        }
+        val vitals: Flow<Map<String, List<DayValue>>> = combine(Metrics.vitals.map { d -> repo.daily(d.type!!, days, date).timed(d.key).map { d.key to it } }) { it.toMap() }
+        val series = combine(vitals, repo.sleepMinutes(days, date).timed("sleepMinutes"), repo.dailySum(HealthType.STEPS, stepDays, date).timed("steps")) { v, s, st -> v + ("sleep" to s) + ("steps" to st) }
+        val lastNight = repo.nights(1, date).timed("nights").map { ns ->
             ns.filter { it.mainSleep && it.endMs >= start - 6 * 3_600_000L }.maxByOrNull { it.endMs }?.let(SleepCalc::stats)
         }
         val calSessions = cal.events(start, end).map { evs ->
             evs.filter { !it.event.allDay && it.event.busy }.map { dev.kinetic.analytics.RawSession("c:${it.event.id}", "calendar", it.category.name, it.event.title, it.event.startMs, it.event.endMs, true) }
         }
-        val trace: Flow<List<TraceSpan>> = combine(repo.sessions(start, end), calSessions) { a, b -> DayTrace.build(a + b, start, end) }
-        val energy: Flow<Energy> = combine(logs.logs(start, end), repo.intervalSum(HealthType.TOTAL_CALORIES, start, end)) { ls, burned ->
+        val trace: Flow<List<TraceSpan>> = combine(repo.sessions(start, end).timed("sessions"), calSessions.timed("calendar")) { a, b -> DayTrace.build(a + b, start, end) }
+        val energy: Flow<Energy> = combine(logs.logs(start, end).timed("logs"), repo.intervalSum(HealthType.TOTAL_CALORIES, start, end).timed("calories")) { ls, burned ->
             val meals = ls.filter { it.kind == "MEAL" && it.startMs >= start }
             Energy(meals.mapNotNull { it.kcal }.takeIf { it.isNotEmpty() }?.sum(), meals.size, burned)
         }
-        val ready = combine(series, lastNight, trace, repo.heartRate(start, end), repo.lastSyncMs) { s, ln, tr, hr, sync ->
+        val ready = combine(series, lastNight, trace, repo.heartRate(hrFrom, end).timed("heartRate"), repo.lastSyncMs.timed("lastSync")) { s, ln, tr, hr, sync ->
             val anything = s.values.any { l -> l.any { it.value != null } } || tr.any { it.lane != dev.kinetic.analytics.Lane.CALENDAR } || hr.isNotEmpty()
             if (!anything) TodayUi.Empty(false)
             else TodayUi.Ready(date, System.currentTimeMillis(), start, TodayModel.build(date.toEpochDay(), s, ln, tr.filter { it.lane != dev.kinetic.analytics.Lane.CALENDAR }).copy(trace = tr), hr, sync, false)
         }
-        val withExtras = combine(ready, energy, repo.loadBaselines()) { u, e, (rest, max) ->
+        val withExtras = combine(ready, energy, repo.loadBaselines().timed("baselines")) { u, e, (rest, max) ->
             if (u is TodayUi.Ready) u.copy(energy = e, rhrBase = rest, hrMax = max) else u
         }
         return if (scope != null) withExtras.shareIn(scope, SharingStarted.WhileSubscribed(5_000), 1) else withExtras
     }
 
-    /** [core] plus the calendar plan and morning brief. */
-    fun full(date: LocalDate, scope: CoroutineScope): Flow<TodayUi> {
-        val ready = core(date, scope)
+    /** [core] plus the calendar plan, morning brief and Coach. Shared across screens; [scope] is kept for callers. */
+    @Suppress("UNUSED_PARAMETER")
+    fun full(date: LocalDate, scope: CoroutineScope): Flow<TodayUi> = shared.getOrPut(date) {
+        shared.keys.filter { it < date }.forEach { shared.remove(it) }
+        withCoach(date, fullUncached(date)).shareIn(appScope, SharingStarted.WhileSubscribed(30_000), 1)
+    }
+
+    /** Coach v1: today's intensity target with live zone-minute progress, body signals and tonight's lights-out. */
+    private fun withCoach(date: LocalDate, ui: Flow<TodayUi>): Flow<TodayUi> {
+        val start = repo.dayStartMs(date); val end = repo.dayStartMs(date.plusDays(1))
+        val azm = repo.intervalSum(HealthType.ACTIVE_ZONE_MINUTES, start, end)
+        val wakes = repo.nights(14, date).map { ns -> ns.filter { it.mainSleep }.map { it.endMs } }.distinctUntilChanged()
+        // Weekly story: early in the week only, so the Explore engine isn't kept running from Today the rest of the time.
+        val week: Flow<dev.kinetic.analytics.Report?> = if (date.dayOfWeek.value <= 3) {
+            val (wf, wt) = dev.kinetic.analytics.Reports.lastWeek(date)
+            explore.result.map { r -> r?.let { runCatching { dev.kinetic.analytics.Reports.build(it, wf, wt, emptyList(), false) }.getOrNull() } }.distinctUntilChanged()
+        } else kotlinx.coroutines.flow.flowOf(null)
+        return combine(ui, azm, wakes, week) { u, z, w, wk ->
+            if (u !is TodayUi.Ready) return@combine u
+            val f = u.facts
+            val signals = dev.kinetic.analytics.Coach.signals(f.tiles.map { t ->
+                dev.kinetic.analytics.Coach.Vital(t.def.key, t.def.label, t.today, t.baseline, t.def.direction, t.def.logScale)
+            })
+            val score = (f.recovery as? dev.kinetic.analytics.RecoveryResult.Score)?.value
+            // Training load comes from Explore's last analysis if it has run; never started from here (it's heavy).
+            val ratio = explore.result.value?.acwr?.ratio
+            val plan = dev.kinetic.analytics.Coach.plan(score, signals, f.sleepDebtMin, ratio, z)
+            val bed = dev.kinetic.analytics.Coach.bedtime(date.toEpochDay(), java.time.ZoneId.systemDefault(), f.sleepNeedMin, f.sleepDebtMin, w, u.plan?.bedtime?.wakeMs)
+            u.copy(coach = plan, bed = bed, week = wk)
+        }
+    }
+
+    private fun fullUncached(date: LocalDate): Flow<TodayUi> {
+        val ready = core(date, appScope)
         val score = ready.map { ((it as? TodayUi.Ready)?.facts?.recovery as? dev.kinetic.analytics.RecoveryResult.Score)?.value }.distinctUntilChanged()
         val need = ready.map { (it as? TodayUi.Ready)?.facts?.sleepNeedMin }.distinctUntilChanged()
         return combine(ready, cal.brief(date, score, need), cal.connected) { u, b, on -> if (u is TodayUi.Ready) u.copy(plan = b, calendarOn = on) else u }

@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -129,10 +130,26 @@ class HealthRepository(private val holder: DatabaseHolder) {
 
     /** Resting heart rate median over the last 60 days and highest heart rate in the last 180 days (load inputs). */
     fun loadBaselines(): Flow<Pair<Double?, Double?>> = dao.flatMapLatest { d ->
-        combine(daily(HealthType.DAILY_RESTING_HR, 60), d.observeMax(HealthType.HEART_RATE.id, System.currentTimeMillis() - 180 * 86_400_000L)) { rhr, max ->
-            rhr.mapNotNull { it.value }.takeIf { it.size >= 7 }?.let(dev.kinetic.analytics.Baseline::median) to max
+        // Highest heart rate in 180 days. Scanning months of samples took tens of seconds and, as a live query,
+        // re-ran after every sync write while holding up every screen that needed it. Now the scan runs at most every
+        // 6 hours and the result is kept in memory; until the first one lands, this emits null (zones use defaults).
+        val max = kotlinx.coroutines.flow.flow {
+            val now = System.currentTimeMillis()
+            if (now - maxHrAt >= 6 * 3_600_000L) {
+                maxHrAt = now
+                emit(maxHr.value)
+                runCatching { d.maxOnce(HealthType.HEART_RATE.id, now - 180 * 86_400_000L) }
+                    .onSuccess { maxHr.value = it }.onFailure { if (it is kotlinx.coroutines.CancellationException) { maxHrAt = 0L; throw it } else maxHrAt = 0L }
+            }
+            emitAll(maxHr)
         }
-    }
+        combine(daily(HealthType.DAILY_RESTING_HR, 60), max) { rhr, m ->
+            rhr.mapNotNull { it.value }.takeIf { it.size >= 7 }?.let(dev.kinetic.analytics.Baseline::median) to m
+        }
+    }.distinctUntilChanged()
+
+    private val maxHr = kotlinx.coroutines.flow.MutableStateFlow<Double?>(null)
+    @Volatile private var maxHrAt = 0L
 
     fun sessionPayload(remoteName: String, fromMs: Long, toMs: Long): Flow<SessionEntity?> = dao.flatMapLatest { d ->
         d.observeSessionsOverlapping(fromMs, toMs).map { rows -> rows.firstOrNull { it.remoteName == remoteName } }
@@ -143,7 +160,7 @@ class HealthRepository(private val holder: DatabaseHolder) {
         combine(d.observeSamples(HealthType.HEART_RATE.id, fromMs, toMs), d.observeAggs(HealthType.HEART_RATE.id, fromMs, toMs)) { s, a ->
             (s.map { it.startMs to it.value } + a.map { it.minuteStartMs + 30_000 to it.mean }).sortedBy { it.first }
         }
-    }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /** Per-day totals for interval types (steps), merged across sources. Days without any record are null, not 0. */
     fun dailySum(type: HealthType, days: Int, end: LocalDate = today()): Flow<List<DayValue>> = dao.flatMapLatest { d ->

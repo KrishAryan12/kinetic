@@ -81,7 +81,7 @@ class LiveViewModel @Inject constructor(private val ble: HeartRateBle, private v
     private var scanJob: Job? = null
     private var linkJob: Job? = null
 
-    init { viewModelScope.launch { val (r, m) = repo.loadBaselines().first(); ui.value = ui.value.copy(rest = r, max = m) } }
+    init { viewModelScope.launch { repo.loadBaselines().collect { (r, m) -> ui.value = ui.value.copy(rest = r, max = m) } } }
 
     /**
      * Heart rate synced from Google Health over the last 3 hours, re-read every minute. Shown when the band isn't

@@ -24,15 +24,18 @@ class WidgetUpdater @Inject constructor(
     @ApplicationContext private val ctx: Context,
     private val data: TodayData,
     private val settings: Settings,
+    private val holder: dev.kinetic.local.DatabaseHolder,
 ) {
     suspend fun refresh() {
         if (settings.isFake()) { WidgetCache.clear(ctx); return }
-        val u = withTimeoutOrNull(20_000) { data.core(data.today()).filter { it !is TodayUi.Loading }.firstOrNull() }
+        // Repository flows wait for an open database; in a fresh process (a widget tap) nothing else has opened it.
+        holder.get(false)
+        val u = withTimeoutOrNull(45_000) { data.core(data.today(), light = true).filter { it !is TodayUi.Loading }.firstOrNull() }
         val now = System.currentTimeMillis()
         val goal = settings.stepGoal.first()
-        if (u !is TodayUi.Ready) {
-            WidgetCache.write(ctx, WidgetCache.Snapshot(null, null, now, stepGoal = goal)); return
-        }
+        // Keep the last good snapshot if this build failed or found nothing: an empty write is what made the widget
+        // show "no data" until it had been refreshed a few times. The widget itself greys out stale values.
+        if (u !is TodayUi.Ready) { android.util.Log.w("Kinetic", "widget: no fresh data (${u?.javaClass?.simpleName ?: "timeout"}), kept last snapshot"); return }
         val f = u.facts
         val hrv = f.tiles.firstOrNull { it.def.key == "hrv" }; val rhr = f.tiles.firstOrNull { it.def.key == "rhr" }
         val last = u.hr.lastOrNull()

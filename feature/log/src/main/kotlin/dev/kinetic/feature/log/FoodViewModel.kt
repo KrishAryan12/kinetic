@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +64,15 @@ class FoodViewModel @Inject constructor(
         food.meals(repo.dayStartMs(y), repo.dayStartMs(y.plusDays(1))).stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     }
     val message = MutableStateFlow<String?>(null)
+
+    /** The last two weeks of meals, newest first, for the "Your meals" strip (tap to log again). */
+    val recent: StateFlow<List<SavedMeal>> = run {
+        val t = repo.today()
+        food.meals(repo.dayStartMs(t.minusDays(13)), repo.dayStartMs(t.plusDays(1)))
+            .map { l -> l.filter { it.items.isNotEmpty() }.sortedByDescending { it.startMs }.take(16) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
+    fun photo(logId: String) = food.photo(logId)
 
     init { viewModelScope.launch { model.value = recognizer.state() } }
 

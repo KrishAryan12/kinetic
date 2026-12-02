@@ -4,6 +4,32 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-03
+### Added
+- **Coach** on Today: the day's intensity (Recover, Easy, Steady, Go) from recovery, body signals, sleep debt and
+  training load, with live active-zone-minute progress toward the day's band, the reasons behind it, and tonight's
+  lights-out time from your usual wake time, sleep need and debt.
+- **Body signals:** resting HR, HRV, breathing rate and skin temperature compared with your own 60-day baseline; two
+  or more off together is flagged and caps the day at Steady. An observation, never a diagnosis.
+- **Your week:** last week's highlights and biggest changes on Today, Monday to Wednesday.
+- **Your meals:** the last two weeks of meals as photo cards on the food screen; tap one to log it again.
+### Fixed
+- **Widget showing no data and needing several refreshes.** The refresh button now syncs inside the tap instead of
+  queueing a job that Android could hold for an hour, repeated taps no longer cancel each other, a failed build no
+  longer overwrites the last good snapshot with an empty one, and the widget builds from two days of data instead
+  of 75.
+- **Background sync timing out**, which led Android to restrict the app: the minute-by-minute pass re-fetched 6 hours
+  of heart rate each time; it now re-fetches 90 minutes (the hourly sync keeps the 6-hour net). Live passes no longer
+  queue behind a full sync, every pass is time-boxed, and token and network waits are bounded.
+- **Widget build timing out.** The "highest heart rate in 180 days" query scanned months of samples and, as a live
+  query, re-ran after every sync write, holding up the widget and every screen that used it. It now runs at most
+  every 6 hours, off the critical path. The widget also opens the database itself instead of waiting for a sync to.
+- **Background sync on Android 15+.** Ordinary background jobs have no network and are held while the phone is
+  warm, so periodic jobs now just start an expedited sync, which keeps network access. The widget's refresh button
+  and "Sync now" use expedited work too.
+- **Recovery screen showed "No data yet".** It built its own copy of Today's 75-day pipeline; every screen now shares
+  one, so Recovery opens instantly, and it says "Working out…" instead of "No data" while loading.
+
 ## [0.10.0] - 2026-12-01
 ### Fixed
 - **Steps were roughly doubled.** Daily totals summed every source (phone and band) for the same minutes. Steps and

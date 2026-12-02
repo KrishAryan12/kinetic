@@ -62,6 +62,8 @@ import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -140,6 +142,8 @@ private fun PickStage(vm: FoodViewModel, takePhoto: () -> Unit, pick: () -> Unit
         is ModelState.Unavailable -> "Photo reading is unavailable: ${m.reason} You can still add meals by hand."
     }, style = KineticType.micro, color = c.textDim)
     if (model is ModelState.Downloadable) SecondaryButton("Download Gemini Nano", { vm.downloadModel() }, Modifier.fillMaxWidth().padding(top = Space.s))
+
+    MealHistory(vm)
 
     if (yesterday.isNotEmpty()) {
         SectionLabel("Repeat from yesterday")
@@ -280,6 +284,36 @@ private fun ItemCard(item: MealItem, i: Int, vm: FoodViewModel, onReplace: () ->
             Row(horizontalArrangement = Arrangement.spacedBy(Space.l), modifier = Modifier.padding(top = Space.s)) {
                 Text("Not this", style = KineticType.label, color = c.textDim, modifier = Modifier.pressable(onReplace, "Change dish"))
                 Text("Remove", style = KineticType.label, color = c.textDim, modifier = Modifier.pressable({ vm.remove(i) }, "Remove ${item.dish.name}"))
+            }
+        }
+    }
+}
+
+/** Your meals from the last two weeks as photo cards; tap one to log it again for now. */
+@Composable
+private fun MealHistory(vm: FoodViewModel) {
+    val c = Kinetic.colors
+    val meals by vm.recent.collectAsStateWithLifecycle()
+    if (meals.isEmpty()) return
+    SectionLabel("Your meals", trailing = "tap to log again")
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+        meals.forEach { m ->
+            val ph by vm.photo(m.logId).collectAsStateWithLifecycle(null)
+            val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, ph?.path) {
+                value = ph?.path?.let { path -> withContext(Dispatchers.IO) { runCatching {
+                    android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(File(path))) { d, info, _ -> d.setTargetSampleSize(maxOf(1, info.size.width / 300)) }.asImageBitmap()
+                }.getOrNull() } }
+            }
+            Column(Modifier.width(140.dp).clip(Radius.card).background(c.surface).pressable({ vm.repeat(m) }, "Log ${m.title} again")) {
+                Box(Modifier.fillMaxWidth().height(96.dp).background(c.surfaceHigh), contentAlignment = Alignment.Center) {
+                    bmp?.let { Image(it, null, Modifier.fillMaxWidth().height(96.dp), contentScale = ContentScale.Crop) }
+                        ?: Text(m.title.take(1).uppercase(), style = KineticType.headline, color = c.textFaint)
+                }
+                Column(Modifier.padding(Space.s)) {
+                    Text(m.title, style = KineticType.label, color = c.text, maxLines = 1)
+                    Text("${m.kcal.roundToInt()} kcal · " + Instant.ofEpochMilli(m.startMs).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("EEE HH:mm")),
+                        style = KineticType.micro, color = c.textDim, maxLines = 1)
+                }
             }
         }
     }

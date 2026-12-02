@@ -55,7 +55,7 @@ class RepositoryFakeDataTest {
 
     @Test fun activityDetailHasLoadInputs() = runTest {
         val (repo, _) = synced()
-        val (rest, max) = repo.loadBaselines().first()
+        val (rest, max) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { kotlinx.coroutines.withTimeout(10_000) { repo.loadBaselines().first { it.second != null } } }
         assertNotNull("resting HR baseline", rest); assertNotNull("max HR", max)
         val d = generateSequence(repo.today().minusDays(1)) { it.minusDays(1) }.first { it.dayOfWeek.value in setOf(1, 3, 5) }
         val s = repo.dayStartMs(d); val e = repo.dayStartMs(d.plusDays(1))

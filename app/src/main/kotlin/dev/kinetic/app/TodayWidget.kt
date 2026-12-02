@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.util.SizeF
 import android.widget.RemoteViews
 import dev.kinetic.local.WidgetCache
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.cos
@@ -30,17 +31,40 @@ import kotlin.math.sin
  * Data comes from [WidgetCache], refreshed after every sync (15 min in the background, every minute while Kinetic is
  * open) and on the refresh button. Missing values show "—", never 0.
  */
+@dagger.hilt.android.AndroidEntryPoint
 class TodayWidget : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = ids.forEach { mgr.updateAppWidget(it, views(ctx)) }
+    @javax.inject.Inject lateinit var updater: WidgetUpdater
+
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) {
+        ids.forEach { mgr.updateAppWidget(it, views(ctx)) }
+        // The system's own update (placement, reboot, app update): fetch if what we show is over 10 minutes old.
+        val s = WidgetCache.read(ctx)
+        if (s == null || System.currentTimeMillis() - s.atMs > 10 * 60_000L) SyncScheduler.syncLive(ctx, "widget-update")
+    }
 
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle?) = mgr.updateAppWidget(id, views(ctx))
 
     override fun onReceive(ctx: Context, intent: Intent) {
         super.onReceive(ctx, intent)
         if (intent.action == ACTION_REFRESH) {
-            SyncScheduler.syncLive(ctx, "widget")
             val mgr = AppWidgetManager.getInstance(ctx)
-            mgr.getAppWidgetIds(ComponentName(ctx, TodayWidget::class.java)).forEach { mgr.updateAppWidget(it, views(ctx, refreshing = true)) }
+            val ids = mgr.getAppWidgetIds(ComponentName(ctx, TodayWidget::class.java))
+            ids.forEach { mgr.updateAppWidget(it, views(ctx, refreshing = true)) }
+            // The network sync runs as an expedited job: a receiver has no network on Android 15+ (the background
+            // firewall) and plain jobs are held while the phone is warm, which is why refresh used to need several
+            // taps. Meanwhile, repaint from what's already on the phone so the widget never sits on old numbers.
+            SyncScheduler.syncLive(ctx, "widget")
+            val pending = goAsync()
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                try {
+                    kotlinx.coroutines.withTimeoutOrNull(8_000) { updater.refresh() }
+                } catch (e: Exception) {
+                    android.util.Log.w("Kinetic", "widget repaint failed", e)
+                } finally {
+                    ids.forEach { mgr.updateAppWidget(it, views(ctx)) }
+                    pending.finish()
+                }
+            }
         }
     }
 
