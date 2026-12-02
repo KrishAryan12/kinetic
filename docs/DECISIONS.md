@@ -87,3 +87,7 @@
 | 2026-11-30 | First-run tour (3 pages) and a Guide screen (? on Today; Data tab) with direct links and one-tap widget/tile adding | Features were hard to find (e.g. the Live HR tile) |
 | 2026-11-30 | Widget has two responsive sizes (ring; ring plus 4 stats with deltas), ring drawn as a bitmap | More informative without a new dependency |
 | 2026-11-30 | Adaptive launcher icon with monochrome layer; dark splash theme | No icon existed; avoids a white flash on launch |
+| 2026-12-03 | Record uses location only while recording (foreground service, type location); no background location | Least privilege and battery; "Day in motion" is built from data Kinetic already has |
+| 2026-12-03 | Routes drawn on the phone without map tiles | A tile server would learn where you run; the route shape, colours and markers carry the story |
+| 2026-12-03 | Profile stored in DataStore on the phone; estimates cite their formula and say what they need | Profile data is personal; every estimate shown as an estimate, not advice |
+| 2026-12-03 | Pull to sync runs the fast pass in the foreground and queues a full sync | Fast feedback; slower types (sleep, daily vitals) still arrive |

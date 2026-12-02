@@ -19,7 +19,7 @@ class DatabaseHolder(private val context: Context) {
         val current = _db.value
         if (current != null && this.fake == fake) return current
         current?.close()
-        return KineticDatabase.open(context, fake).also { this.fake = fake; _db.value = it }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { KineticDatabase.open(context, fake) }.also { this.fake = fake; _db.value = it }
     }
 
     companion object {

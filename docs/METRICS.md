@@ -325,3 +325,24 @@ v1 rules that still apply:
   (310,000 iterations).
 - **Restore:** refuses backups from a newer database version. Older ones restore the matching columns.
 
+## Track v1 (`analytics/Track.kt`)
+- Fixes with accuracy worse than 25 m are dropped; jumps implying more than the sport's top speed are rejected.
+- Position is smoothed with a constant-velocity Kalman filter. Distance accrues from an anchor once you are 8 m
+  (15 m riding) away from it, which removes standing jitter without cutting corners.
+- Auto-pause: moving when smoothed speed is above the sport's threshold × 1.4, stopped below it (hysteresis).
+- Elevation: barometer when present (1.5 m threshold), else GPS altitude (4 m), each with an EMA; climb only
+  counts after the threshold is crossed.
+- Splits per km, interpolated at the boundary. Best efforts: fastest moving-time window for each distance.
+- Storage: Douglas–Peucker shape for drawing, varint-delta encoded points (`TrackCodec`).
+
+## Body v1 (`analytics/Body.kt`)
+- BMI (WHO bands), healthy weight = BMI 18.5–24.9 for your height. Resting energy: Mifflin–St Jeor.
+- Max HR: your override, else the higher of Tanaka (208 − 0.7 × age) and the highest you've reached (120–230 bpm).
+- VO₂max ≈ 15.3 × HRmax / HRrest (Uth 2004); fitness age from population norms. Zones by heart-rate reserve.
+- Activity energy: ACSM walking and running equations with grade; cycling METs by speed band; 5 kcal per litre O₂.
+
+## Day in motion v1 (`analytics/DayMotion.kt`)
+- Heart rate in 288 five-minute bins (mean of readings); zone by reserve; missing bins stay empty.
+- Moments: wake (main sleep ending today), bedtime (sleep starting after noon), workouts with average HR, meals,
+  peak HR (only if 40+ bpm above resting), busiest hour (≥ 800 steps), step goal (interpolated within the hour),
+  longest still stretch (≥ 2 consecutive hours under 120 steps between 9:00 and 21:00, not during a workout).

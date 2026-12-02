@@ -58,6 +58,9 @@ your own data.
 - HRV, resting HR, respiratory rate and skin-temperature deltas against your own baseline
 - **Daily brief**: one sentence on how to approach the day
 - Timeline of the day, hour by hour
+- **Day in motion**: the whole day on one animated 24-hour dial you can scrub
+- **Trends** for every metric: Day, Week, Month, 6 months, Year
+- **Profile**: your details drive zones, energy and targets; pull down anywhere to sync
 
 </td>
 <td width="50%" valign="top">
@@ -79,6 +82,8 @@ your own data.
 - **Meal from a photo** (on-device AI), a barcode (Open Food Facts) or text
 - Tags, notes, and optional write-back to Health
 - **Live heart rate** over Bluetooth, with zones from your heart-rate reserve and RMSSD that skips artefacts
+- **Record** runs, walks, hikes and rides with GPS: live pace, auto-pause, splits, elevation, best efforts and PRs,
+  and routes drawn on the phone (no map tiles, so no map service learns where you went)
 
 </td>
 <td valign="top">
@@ -110,6 +115,8 @@ your own data.
 - **Backups.** These are encrypted with PBKDF2-SHA256 (310 k iterations) and AES-256-GCM, using a passphrase only you
   know.
 - **Food recognition.** Gemini Nano runs on-device through AICore, so photos never leave the phone.
+- **Location.** Used only while you record an activity, in a foreground service with a visible notification.
+  There is no background location and no map-tile service; routes are drawn on the phone.
 - **Least privilege.** Every permission is requested at the moment it is needed, and declining always leaves a working
   app.
 - **No medical claims.** Kinetic describes your data; it does not diagnose. Generated insight wording is

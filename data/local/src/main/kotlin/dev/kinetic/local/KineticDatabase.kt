@@ -40,11 +40,17 @@ abstract class KineticDatabase : RoomDatabase() {
          * Fake-data mode uses a separate file so generated data can never mix with real data.
          */
         fun open(context: Context, fake: Boolean = false): KineticDatabase {
+            val t0 = System.currentTimeMillis()
             System.loadLibrary("sqlcipher")
             val pass = DatabaseKey(context).passphrase()
-            return Room.databaseBuilder(context, KineticDatabase::class.java, if (fake) FAKE_NAME else NAME)
+            val t1 = System.currentTimeMillis()
+            val db = Room.databaseBuilder(context, KineticDatabase::class.java, if (fake) FAKE_NAME else NAME)
                 .openHelperFactory(SupportOpenHelperFactory(pass))
                 .build()
+            // Open now (key derivation, migrations) so the cost is measured here, not hidden in the first query.
+            db.openHelper.writableDatabase
+            android.util.Log.i("Kinetic", "db open: key ${t1 - t0} ms, open ${System.currentTimeMillis() - t1} ms")
+            return db
         }
     }
 }

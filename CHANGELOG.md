@@ -4,6 +4,29 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-03
+### Added
+- **Record**: run, walk, hike or ride with GPS. Live distance, pace or speed, moving time, climb and heart rate; a
+  live route; auto-pause; a notification with pause and resume; hold to finish; crash-safe drafts every 15 s that
+  you can resume or save after the app is killed. Saved as an activity with its route.
+- **Routes on activities**: the route drawn on the phone (no map service sees where you went), coloured by pace,
+  elevation or heart-rate zone, with a draw-on animation; km splits with bars, climb and heart rate; an elevation
+  and heart-rate profile; best efforts (400 m to marathon) with personal-record medals.
+- **Day in motion**: your whole day as one animated 24-hour dial. Heart rate every 5 minutes coloured by zone,
+  sleep stages, workouts, meals and steps per hour. Drag around the ring to scrub; the centre shows that moment.
+  Below: time in zones, the day's routes, and moments (woke up, workouts, peak heart rate, busiest hour, step goal,
+  longest still stretch). A card on Today opens it; page back through earlier days.
+- **Trends**: every metric in Day, Week, Month, 6-month and Year views with paging, change vs the previous period,
+  total, best and lowest day, and coverage. New metrics: distance, calories burned, zone minutes, floors.
+- **Pull to sync** on Today, Timeline, Explore and Log, with a result line; Today shows when a sync is running.
+- **Profile**: Google Health connection status and your details (birth year, sex, height, weight, goal weight,
+  optional max and resting heart rate). Kinetic uses them for BMI and healthy-weight range, resting energy,
+  max heart rate and zones everywhere, VO₂max and fitness age, water, protein and sleep targets, and energy for
+  recorded activities. Stored on the phone only.
+### Changed
+- Today's quick actions: Record replaces Sync (pull down to sync instead).
+- The database opens off the main thread and logs how long key unwrapping and opening take.
+
 ## [0.11.0] - 2026-12-03
 ### Added
 - **Coach** on Today: the day's intensity (Recover, Easy, Steady, Go) from recovery, body signals, sleep debt and
