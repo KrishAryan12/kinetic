@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_ROUTE = "route"
-        private val allowed = Regex("^(live|food|data|calendar|editor[?]kind=ACTIVITY&type=[A-Z_]+)$")
+        private val allowed = Regex("^(live|record|food|data|calendar|profile|editor[?]kind=ACTIVITY&type=[A-Z_]+)$")
         /** Only known in-app routes are accepted from intents. */
         fun safeRoute(r: String?): String? = r?.takeIf { allowed.matches(it) }
     }

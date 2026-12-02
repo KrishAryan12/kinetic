@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -201,8 +203,17 @@ class ActivityViewModel @Inject constructor(
     private val logs: LogRepository,
     private val settings: Settings,
     private val actions: LogActions,
+    private val tracks: dev.kinetic.local.TrackRepository,
 ) : ViewModel() {
     val key: String = android.net.Uri.decode(saved.get<String>("key").orEmpty())
+
+    /** The recorded route, when this activity was recorded in Kinetic. */
+    val track: StateFlow<dev.kinetic.local.SavedTrack?> = repo.activity(key).map { it?.localId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else tracks.forLog(id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** All routes (summaries only), for personal-record ranks. */
+    val trackHistory: StateFlow<List<dev.kinetic.local.TrackSummary>> = tracks.summaries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     private fun after(a: Activity): kotlinx.coroutines.flow.Flow<AfterEffects?> {
         val zone = ZoneId.systemDefault()

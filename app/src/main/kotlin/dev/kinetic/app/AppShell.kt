@@ -111,6 +111,7 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
         editLog = { id -> nav.navigate("editor?id=$id&kind=" + "ANY") },
         openActivity = openActivity,
         live = { nav.navigate("live") },
+        record = { nav.navigate("record") },
     )
     val exploreNav = ExploreNav(relation = { x, y, lag -> nav.navigate("relation/${android.net.Uri.encode(x)}/${android.net.Uri.encode(y)}/$lag") })
     val route = entry?.destination?.route
@@ -144,6 +145,11 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
                 GuideScreen(GuideNav(tab = { r -> nav.popBackStack(); tab(r) }, go = { r -> nav.navigate(r) }, back = { nav.popBackStack() }))
             }
             screen("live") { dev.kinetic.feature.log.LiveRoute(onBack = { nav.popBackStack() }) }
+            screen("record") {
+                dev.kinetic.feature.log.RecordRoute(onBack = { nav.popBackStack() }, onSaved = { id ->
+                    nav.navigate("activity/" + android.net.Uri.encode("l:$id")) { popUpTo("record") { inclusive = true } }
+                })
+            }
             screen("data") { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
             screen(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
             screen("food") { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }

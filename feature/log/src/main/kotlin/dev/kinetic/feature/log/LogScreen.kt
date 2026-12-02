@@ -1,5 +1,7 @@
 package dev.kinetic.feature.log
 
+import androidx.compose.animation.core.animateFloat
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +62,7 @@ data class LogNav(
     val editLog: (id: String) -> Unit,
     val openActivity: (key: String) -> Unit,
     val live: () -> Unit = {},
+    val record: () -> Unit = {},
 )
 
 @Composable
@@ -83,6 +86,9 @@ private fun LogScreen(u: LogUi, nav: LogNav, vm: LogViewModel) {
             Text("Log", style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() }.reveal(0))
             Spacer(Modifier.height(Space.l))
 
+            // Record leads: GPS route, live pace and heart rate.
+            RecordHero(Modifier.fillMaxWidth().reveal(0), nav.record)
+            Spacer(Modifier.height(Space.s))
             // Quick actions: two large, two small.
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(1)) {
                 QuickTile("Badminton", "Log a session", c.strain, Modifier.weight(1f), KIcons.Activity) { nav.newActivity("BADMINTON") }
@@ -230,5 +236,36 @@ fun StatusChip(s: WriteStatus) {
         WriteStatus.PENDING, WriteStatus.REMOVING -> Chip("Uploading", Tone.WARN)
         WriteStatus.SAVED -> Chip("Saved", Tone.OK)
         WriteStatus.FAILED -> Chip("Not saved", Tone.BAD)
+    }
+}
+
+/** The big Record entry: an animated route sketch behind the call to action. */
+@Composable
+private fun RecordHero(modifier: Modifier, onClick: () -> Unit) {
+    val c = Kinetic.colors
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "hero")
+    val k by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(4200, easing = androidx.compose.animation.core.LinearEasing)), label = "k")
+    dev.kinetic.designsystem.Card(modifier.height(118.dp), onClick = onClick, label = "Record an activity", padding = 0.dp) {
+        Box(Modifier.fillMaxSize()) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w * 0.52f, h * 0.78f)
+                    cubicTo(w * 0.62f, h * 0.95f, w * 0.72f, h * 0.30f, w * 0.80f, h * 0.45f)
+                    cubicTo(w * 0.88f, h * 0.60f, w * 0.92f, h * 0.18f, w * 0.96f, h * 0.22f)
+                }
+                val m = androidx.compose.ui.graphics.PathMeasure().apply { setPath(path, false) }
+                val seg = androidx.compose.ui.graphics.Path(); m.getSegment(0f, m.length * k, seg, true)
+                drawPath(path, c.line, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                drawPath(seg, androidx.compose.ui.graphics.Brush.horizontalGradient(dev.kinetic.designsystem.RouteRamp.pace, startX = w * 0.5f, endX = w), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                m.getPosition(m.length * k).let { p -> drawCircle(c.accent.copy(alpha = 0.3f), 9.dp.toPx(), p); drawCircle(c.accentHi, 4.dp.toPx(), p) }
+                drawCircle(c.ok, 4.dp.toPx(), androidx.compose.ui.geometry.Offset(w * 0.52f, h * 0.78f), style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+            }
+            Column(Modifier.align(Alignment.CenterStart).padding(Space.l)) {
+                Text("RECORD", style = KineticType.eyebrow, color = c.accent)
+                Text("Run, walk, ride, hike", style = KineticType.headline, color = c.text)
+                Text("GPS route · live pace · splits", style = KineticType.micro, color = c.textDim)
+            }
+        }
     }
 }

@@ -23,6 +23,7 @@ object AppModule {
     @Provides @Singleton fun holder(@ApplicationContext c: Context) = DatabaseHolder(c)
     @Provides @Singleton fun repo(h: DatabaseHolder) = dev.kinetic.local.HealthRepository(h)
     @Provides @Singleton fun logs(h: DatabaseHolder) = dev.kinetic.local.LogRepository(h)
+    @Provides @Singleton fun tracks(h: DatabaseHolder, logs: dev.kinetic.local.LogRepository) = dev.kinetic.local.TrackRepository(h, logs)
     @Provides @Singleton fun ble(@ApplicationContext c: Context) = dev.kinetic.ble.HeartRateBle(c)
     @Provides @Singleton fun experiments(h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, e: dev.kinetic.local.ExploreRepository) = dev.kinetic.local.ExperimentRepository(h, r, e)
     @Provides @Singleton fun food(@ApplicationContext c: Context, h: DatabaseHolder, logs: dev.kinetic.local.LogRepository) =
@@ -42,4 +43,5 @@ object AppModule {
 abstract class ActionsModule {
     @Binds abstract fun actions(impl: WorkSystemActions): SystemActions
     @Binds abstract fun logActions(impl: WorkLogActions): dev.kinetic.feature.log.LogActions
+    @Binds abstract fun recordControl(impl: ServiceRecordControl): dev.kinetic.feature.log.RecordControl
 }

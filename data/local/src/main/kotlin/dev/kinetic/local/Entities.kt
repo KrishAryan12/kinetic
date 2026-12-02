@@ -198,3 +198,31 @@ data class ExperimentEntity(
 @Entity(tableName = "experiment_day", primaryKeys = ["experimentId", "day"])
 data class ExperimentDayEntity(val experimentId: String, val day: Long, val done: Boolean, val atMs: Long)
 
+
+/**
+ * A recorded route. [logId] links it to the ACTIVITY log it was saved as; it's null while recording, when the row is
+ * a crash-safe draft (state RECORDING) updated every few seconds. [points] is [dev.kinetic.analytics.TrackCodec].
+ * [efforts] is "label=ms;label=ms" so personal records don't need every route decoded.
+ */
+@Entity(tableName = "track", indices = [Index(value = ["startMs"]), Index(value = ["logId"])])
+data class TrackEntity(
+    @PrimaryKey val id: String,
+    val logId: String?,
+    val sport: String,
+    val state: String,
+    val startMs: Long,
+    val endMs: Long,
+    val distanceM: Double,
+    val movingMs: Long,
+    val gainM: Double,
+    val baro: Boolean,
+    val efforts: String?,
+    val points: ByteArray,
+    val updatedMs: Long,
+)
+
+/** A track without its points, for lists and records. */
+data class TrackSummary(
+    val id: String, val logId: String?, val sport: String, val startMs: Long, val endMs: Long,
+    val distanceM: Double, val movingMs: Long, val gainM: Double, val efforts: String?,
+)

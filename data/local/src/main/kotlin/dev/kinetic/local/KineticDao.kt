@@ -107,6 +107,17 @@ interface KineticDao {
 
     // ---- Phase 3: logs, session notes, tags ----
     @Query("SELECT * FROM session WHERE remoteName = :name") fun observeSession(name: String): Flow<SessionEntity?>
+    // ---- Recorded routes ----
+    @Upsert suspend fun upsertTrack(e: TrackEntity)
+    @Query("SELECT * FROM track WHERE id = :id") suspend fun track(id: String): TrackEntity?
+    @Query("SELECT * FROM track WHERE state = 'RECORDING' ORDER BY startMs DESC LIMIT 1") suspend fun draftTrack(): TrackEntity?
+    @Query("SELECT * FROM track WHERE logId = :logId AND state = 'DONE' LIMIT 1") fun observeTrackForLog(logId: String): Flow<TrackEntity?>
+    @Query("SELECT t.id, t.logId, t.sport, t.startMs, t.endMs, t.distanceM, t.movingMs, t.gainM, t.efforts FROM track t JOIN log l ON l.id = t.logId WHERE t.state = 'DONE' AND l.deleted = 0 ORDER BY t.startMs DESC")
+    fun observeTrackSummaries(): Flow<List<TrackSummary>>
+    @Query("SELECT t.* FROM track t JOIN log l ON l.id = t.logId WHERE t.state = 'DONE' AND l.deleted = 0 AND t.startMs < :toMs AND t.endMs > :fromMs ORDER BY t.startMs")
+    fun observeTracksBetween(fromMs: Long, toMs: Long): Flow<List<TrackEntity>>
+    @Query("DELETE FROM track WHERE id = :id") suspend fun deleteTrack(id: String)
+
     @Upsert suspend fun upsertLog(e: LogEntity)
     @Query("SELECT * FROM log WHERE id = :id") suspend fun log(id: String): LogEntity?
     @Query("DELETE FROM log WHERE id = :id") suspend fun deleteLog(id: String)

@@ -126,4 +126,17 @@ object KIcons {
     val Sparkle = icon("sparkle") {
         moveTo(12f, 3.5f); curveTo(12.6f, 8.6f, 15.4f, 11.4f, 20.5f, 12f); curveTo(15.4f, 12.6f, 12.6f, 15.4f, 12f, 20.5f); curveTo(11.4f, 15.4f, 8.6f, 12.6f, 3.5f, 12f); curveTo(8.6f, 11.4f, 11.4f, 8.6f, 12f, 3.5f)
     }
+
+    /** A route: start ring, winding line, end dot (recording). */
+    val Route = icon("route") {
+        moveTo(7.5f, 18f); arcTo(2f, 2f, 0f, true, true, 7.49f, 18f)
+        moveTo(9.5f, 18f); curveTo(13f, 18f, 13f, 13f, 10f, 12f); curveTo(7f, 11f, 8f, 6f, 12f, 6f); lineTo(15f, 6f)
+        moveTo(17.5f, 6f); arcTo(1.5f, 1.5f, 0f, true, true, 17.49f, 6f)
+    }
+
+    /** A person (profile). */
+    val Person = icon("person") {
+        moveTo(15.5f, 8f); arcTo(3.5f, 3.5f, 0f, true, true, 15.49f, 8f)
+        moveTo(5f, 20f); curveTo(5f, 15.5f, 8.2f, 13.5f, 12f, 13.5f); curveTo(15.8f, 13.5f, 19f, 15.5f, 19f, 20f)
+    }
 }

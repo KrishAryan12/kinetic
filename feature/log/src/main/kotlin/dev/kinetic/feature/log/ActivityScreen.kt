@@ -68,6 +68,8 @@ private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
 @Composable
 fun ActivityRoute(onBack: () -> Unit, onEdit: (String) -> Unit, vm: ActivityViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val track by vm.track.collectAsStateWithLifecycle()
+    val trackHistory by vm.trackHistory.collectAsStateWithLifecycle()
     val c = Kinetic.colors
     val u = ui
     DetailScaffold(u?.activity?.label ?: "Activity", onBack, c.strain) {
@@ -98,6 +100,9 @@ fun ActivityRoute(onBack: () -> Unit, onEdit: (String) -> Unit, vm: ActivityView
                 }
             }
         }
+
+        // A route recorded in Kinetic leads the page.
+        track?.let { TrackSection(it, u.hr, u.restHr, u.maxHr, trackHistory) }
 
         // Headline numbers
         Spacer(Modifier.height(Space.l))
