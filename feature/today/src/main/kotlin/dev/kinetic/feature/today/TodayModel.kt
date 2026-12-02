@@ -27,13 +27,19 @@ data class MetricDef(
     val recoveryWeight: Double,
     val logScale: Boolean = false,
     val explain: String,
+    /** Stored value × [scale] = what's shown (sleep minutes → hours, distance mm → km). */
+    val scale: Double = 1.0,
+    /** Summed over the day (steps, distance); else a daily reading. */
+    val sum: Boolean = false,
+    /** Has a meaningful Day view (hourly totals, or heart rate through the day). */
+    val intraday: Boolean = false,
 )
 
 object Metrics {
     val HRV = MetricDef("hrv", HealthType.DAILY_HRV, "HRV", "ms", 0, Signal.RECOVERY, +1, 1.5, logScale = true,
         explain = "Nightly heart-rate variability from Google Health (daily-heart-rate-variability). Compared on a log scale (ln), as in HRV-guided training research, against your 60-day median.")
     val RHR = MetricDef("rhr", HealthType.DAILY_RESTING_HR, "Resting HR", "bpm", 0, Signal.RECOVERY, -1, 1.25,
-        explain = "Daily resting heart rate from Google Health (daily-resting-heart-rate). Lower than your baseline counts as better for recovery.")
+        explain = "Daily resting heart rate from Google Health (daily-resting-heart-rate). Lower than your baseline counts as better for recovery.", intraday = true)
     val RESP = MetricDef("resp", HealthType.DAILY_RESP_RATE, "Resp. rate", "/min", 1, Signal.SLEEP, -1, 0.75,
         explain = "Breaths per minute during sleep (daily-respiratory-rate). A rise above your own baseline often comes with strain or illness.")
     val TEMP = MetricDef("temp", HealthType.DAILY_SLEEP_TEMP, "Skin temp Δ", "°C", 2, Signal.SLEEP, -1, 0.75,
@@ -41,13 +47,22 @@ object Metrics {
     val SPO2 = MetricDef("spo2", HealthType.DAILY_SPO2, "SpO₂", "%", 1, Signal.RECOVERY, 0, 0.0,
         explain = "Average blood-oxygen saturation during sleep (daily-oxygen-saturation). Shown for context; not part of the recovery score.")
     val SLEEP = MetricDef("sleep", HealthType.SLEEP, "Sleep", "h", 1, Signal.SLEEP, +1, 1.0,
-        explain = "Minutes asleep in your main sleep, from Google's sleep summary (minutesAsleep), or the sum of non-awake stages when the summary is absent.")
+        explain = "Minutes asleep in your main sleep, from Google's sleep summary (minutesAsleep), or the sum of non-awake stages when the summary is absent.", scale = 1 / 60.0)
     val STEPS = MetricDef("steps", HealthType.STEPS, "Steps", "", 0, Signal.STRAIN, 0, 0.0,
-        explain = "Sum of step intervals for the local day. Days with no step records are missing, not zero.")
+        explain = "Sum of step intervals for the local day. Days with no step records are missing, not zero.", sum = true, intraday = true)
+    val DISTANCE = MetricDef("distance", HealthType.DISTANCE, "Distance", "km", 2, Signal.STRAIN, 0, 0.0,
+        explain = "Distance from your band and phone, merged so the same walk isn't counted twice (IntervalMerge v1).", scale = 1e-6, sum = true, intraday = true)
+    val CALORIES = MetricDef("calories", HealthType.TOTAL_CALORIES, "Calories burned", "kcal", 0, Signal.FOOD, 0, 0.0,
+        explain = "Total energy burned, resting plus active, from Google Health (total-calories).", sum = true, intraday = true)
+    val AZM = MetricDef("azm", HealthType.ACTIVE_ZONE_MINUTES, "Zone minutes", "min", 0, Signal.STRAIN, +1, 0.0,
+        explain = "Active Zone Minutes from Google Health: minutes in fat-burn count once, cardio and peak twice. Health guidelines suggest about 150 a week.", sum = true, intraday = true)
+    val FLOORS = MetricDef("floors", HealthType.FLOORS, "Floors", "", 0, Signal.STRAIN, 0, 0.0,
+        explain = "Floors climbed, from your band's altimeter.", sum = true)
 
     val vitals = listOf(HRV, RHR, RESP, TEMP, SPO2)
     val all = vitals + SLEEP + STEPS
-    fun byKey(k: String) = all.firstOrNull { it.key == k }
+    val activity = listOf(DISTANCE, CALORIES, AZM, FLOORS)
+    fun byKey(k: String) = (all + activity).firstOrNull { it.key == k }
 }
 
 data class Tile(

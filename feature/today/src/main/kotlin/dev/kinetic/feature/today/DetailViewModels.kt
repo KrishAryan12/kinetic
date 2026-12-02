@@ -1,5 +1,7 @@
 package dev.kinetic.feature.today
 
+import kotlinx.coroutines.flow.flowOn
+
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,27 +29,75 @@ import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 import javax.inject.Inject
 
-data class MetricUi(val def: MetricDef, val days: Int, val series: List<DayValue>, val baseline: BaselineStat?, val todayValue: Double?)
+data class MetricUi(
+    val def: MetricDef,
+    val period: Period,
+    val offset: Int,
+    val window: Window,
+    /** Chart points in display units: days, weekly/monthly buckets, or (Day view) hours / 5-minute bins. */
+    val points: List<Bucket>,
+    val cur: Summary,
+    val prev: Summary,
+    val baseline: BaselineStat?,
+    val todayValue: Double?,
+    /** Day view: the day's value (total, or resting heart rate). */
+    val dayValue: Double? = null,
+    /** Day view of heart rate: 5-minute bins; else hourly. */
+    val heartDay: Boolean = false,
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MetricViewModel @Inject constructor(saved: SavedStateHandle, private val repo: HealthRepository) : ViewModel() {
     val def: MetricDef = Metrics.byKey(saved.get<String>("key") ?: "rhr") ?: Metrics.RHR
-    val range = MutableStateFlow(30)
+    val period = MutableStateFlow(if (def.sum) Period.WEEK else Period.MONTH)
+    val offset = MutableStateFlow(0)
 
-    val ui: StateFlow<MetricUi?> = range.flatMapLatest { days ->
+    fun setPeriod(p: Period) { period.value = p; offset.value = 0 }
+    fun shift(by: Int) { offset.value = (offset.value + by).coerceAtLeast(0) }
+
+    val ui: StateFlow<MetricUi?> = combine(period, offset) { p, o -> p to o }.flatMapLatest { (p, o) ->
         val today = repo.today()
-        // Fetch extra history so the baseline for the range start is available.
-        series(days + Baseline.WINDOW_DAYS, today).map { all ->
-            val shown = all.takeLast(days)
-            val scaled = if (def.logScale) Baseline.lnSeries(all) else all
-            MetricUi(def, days, shown, Baseline.of(scaled, today.toEpochDay() + 1), all.lastOrNull()?.value)
+        val w = Periods.window(p, o, today)
+        val prevW = Periods.window(p, o + 1, today)
+        if (p == Period.DAY) dayView(w, prevW, today)
+        else {
+            val fetchEnd = minOf(w.to, today)
+            val n = (fetchEnd.toEpochDay() - prevW.from.toEpochDay() + 1).toInt() + Baseline.WINDOW_DAYS
+            series(n, fetchEnd).map { all ->
+                val cur = all.filter { it.epochDay in w.from.toEpochDay()..fetchEnd.toEpochDay() }
+                val prev = all.filter { it.epochDay in prevW.from.toEpochDay()..prevW.to.toEpochDay() }
+                val scaled = if (def.logScale) Baseline.lnSeries(all) else all
+                val base = if (o == 0) Baseline.of(scaled, today.toEpochDay() + 1) else null
+                MetricUi(def, p, o, w, Periods.buckets(p, w, cur), Periods.summary(cur), Periods.summary(prev), base,
+                    all.lastOrNull { it.epochDay == today.toEpochDay() }?.value)
+            }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    private fun series(days: Int, end: LocalDate): Flow<List<DayValue>> = when (def.key) {
-        "sleep" -> repo.sleepMinutes(days, end)
-        "steps" -> repo.dailySum(HealthType.STEPS, days, end)
+    private fun dayView(w: Window, prevW: Window, today: LocalDate): Flow<MetricUi> {
+        val s = repo.dayStartMs(w.from); val e = repo.dayStartMs(w.from.plusDays(1))
+        val days = series(Baseline.WINDOW_DAYS + 2, w.from)
+        val heart = def.key == "rhr"
+        val intra: Flow<List<Bucket>> = if (heart) repo.heartRate(s, e).map { hr ->
+            val sum = DoubleArray(288); val n = IntArray(288)
+            hr.forEach { (t, v) -> val i = ((t - s) / 300_000L).toInt(); if (i in 0 until 288) { sum[i] += v; n[i]++ } }
+            (0 until 288).map { Bucket(it.toLong(), if (n[it] > 0) sum[it] / n[it] else null) }
+        } else repo.hourly(def.type!!, s).map { h -> h.mapIndexed { i, v -> Bucket(i.toLong(), v) } }
+        return combine(days, intra) { all, pts ->
+            val dv = all.lastOrNull { it.epochDay == w.from.toEpochDay() }?.value
+            val pv = all.lastOrNull { it.epochDay == prevW.from.toEpochDay() }
+            val vals = pts.mapNotNull { it.value }
+            val cur = Summary(if (heart) vals.takeIf { it.isNotEmpty() }?.average() else dv, vals.minOrNull()?.let { DayValue(w.from.toEpochDay(), it) },
+                vals.maxOrNull()?.let { DayValue(w.from.toEpochDay(), it) }, dv, if (dv != null) 1 else 0)
+            MetricUi(def, Period.DAY, offset.value, w, pts, cur, Periods.summary(listOfNotNull(pv)), null,
+                all.lastOrNull { it.epochDay == today.toEpochDay() }?.value, dayValue = dv, heartDay = heart)
+        }
+    }
+
+    private fun series(days: Int, end: LocalDate): Flow<List<DayValue>> = when {
+        def.key == "sleep" -> repo.sleepMinutes(days, end)
+        def.sum -> repo.dailySum(def.type!!, days, end)
         else -> repo.daily(def.type!!, days, end)
     }
 }

@@ -101,35 +101,110 @@ fun MetricRoute(onBack: () -> Unit, vm: MetricViewModel = hiltViewModel()) {
     val c = Kinetic.colors
     val def = vm.def
     val col = c.of(def.signal).let { if (def.key == "rhr") c.heart else it }
+    val periods = Period.entries.filter { it != Period.DAY || def.intraday }
     DetailScaffold(def.label, onBack, col) {
         val u = ui ?: run { Text("Loading…", style = KineticType.label, color = c.textDim); return@DetailScaffold }
-        val scale: (Double) -> Double = { if (def.key == "sleep") it / 60.0 else it }
-        val unit = if (def.key == "sleep") "h" else def.unit
-        Figure(fmt(u.todayValue?.let(scale), def.decimals), unit, missingReason = "No value today yet", style = KineticType.display, modifier = Modifier.reveal(1))
-        val b = u.baseline?.takeIf { it.ready }
-        val med = b?.let { if (def.logScale) exp(it.median) else it.median }
-        Text(when {
-            b == null -> "Learning your usual range · ${u.baseline?.n ?: 0} of ${Baseline.MIN_N} days"
-            else -> "Usually ${fmt(scale(med!!), def.decimals)} $unit · based on ${b.n} days"
-        }, style = KineticType.label, color = c.textDim, modifier = Modifier.reveal(1))
-        Spacer(Modifier.height(Space.l))
-        val opts = listOf(14, 30, 90)
-        Segmented(opts.map { "$it days" }, opts.indexOf(u.days).coerceAtLeast(0), { vm.range.value = opts[it] }, Modifier.fillMaxWidth().reveal(2))
+        val k = def.scale
+        val unit = def.unit
+        fun f(v: Double?) = fmt(v?.times(k), def.decimals)
+
+        Segmented(periods.map { it.short }, periods.indexOf(u.period).coerceAtLeast(0), { vm.setPeriod(periods[it]) }, Modifier.fillMaxWidth().reveal(0))
         Spacer(Modifier.height(Space.m))
-        val band = b?.let { if (def.logScale) Band(exp(it.median - it.sigma), exp(it.median + it.sigma)) else Band(it.median - it.sigma, it.median + it.sigma) }
-        Card(Modifier.fillMaxWidth().reveal(3)) {
-            TimeSeriesChart(
-                points = u.series.map { SeriesPoint(it.epochDay, it.value?.let(scale)) },
-                color = col,
-                band = band?.let { Band(scale(it.lo), scale(it.hi)) },
-                label = { p -> LocalDate.ofEpochDay(p.x).format(dayFmt) + " · " + (p.y?.let { "${fmt(it, def.decimals)} $unit" } ?: "no reading") },
-                bars = def.key == "steps" || def.key == "sleep",
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(0)) {
+            RoundButton("‹", "Earlier", { vm.shift(1) })
+            androidx.compose.animation.AnimatedContent(u.window.title, label = "title", modifier = Modifier.weight(1f)) { t ->
+                Text(t, style = KineticType.bodyStrong, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+            RoundButton("›", "Later", { vm.shift(-1) }, enabled = u.offset > 0)
         }
-        Text("Shaded: your usual range. Slide across to read a day; pinch to zoom.", style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
-        val n = u.series.count { it.value != null }
-        SectionLabel("Coverage")
-        Text("$n of ${u.days} days have a reading" + if (u.days > n) " · ${u.days - n} missing" else "", style = KineticType.body, color = c.text)
+        Spacer(Modifier.height(Space.l))
+
+        // Headline: the period's story in one number.
+        val heart = u.heartDay
+        val (head, sub) = when {
+            u.period == Period.DAY && heart -> u.dayValue to "resting · ${u.cur.min?.value?.let { "${it.toInt()}–${u.cur.max!!.value!!.toInt()} bpm through the day" } ?: "no heart rate yet"}"
+            u.period == Period.DAY -> u.dayValue to (if (def.sum) "total" else "")
+            def.sum -> u.cur.avg to "daily average"
+            else -> u.cur.avg to "average"
+        }
+        Figure(f(head), unit, missingReason = "Nothing recorded in this period", style = KineticType.display, modifier = Modifier.reveal(1))
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(1)) {
+            if (sub.isNotEmpty()) Text(sub, style = KineticType.label, color = c.textDim)
+            val prevHead = if (u.period == Period.DAY) u.prev.total ?: u.prev.avg else u.prev.avg
+            if (head != null && prevHead != null && prevHead != 0.0) {
+                val d = head - prevHead
+                val better = when { def.direction == 0 -> null; d == 0.0 -> null; else -> (d > 0) == (def.direction > 0) }
+                val pct = d / kotlin.math.abs(prevHead) * 100
+                Spacer(Modifier.width(Space.s))
+                Text((if (d >= 0) "▲ " else "▼ ") + (if (kotlin.math.abs(pct) < 100 && def.key != "temp") "${kotlin.math.abs(pct).toInt()}%" else f(kotlin.math.abs(d)) + " $unit") +
+                    " vs " + when (u.period) { Period.DAY -> "day before"; Period.WEEK -> "week before"; Period.MONTH -> "month before"; Period.HALF -> "6 months before"; Period.YEAR -> "year before" },
+                    style = KineticType.micro, color = when (better) { true -> c.ok; false -> c.warn; null -> c.textDim },
+                    modifier = Modifier.clip(Radius.pill).background(c.surfaceHigh).padding(horizontal = 8.dp, vertical = 3.dp))
+            }
+        }
+        Spacer(Modifier.height(Space.l))
+
+        val b = u.baseline?.takeIf { it.ready && (u.period == Period.WEEK || u.period == Period.MONTH) }
+        val band = b?.let { if (def.logScale) Band(exp(it.median - it.sigma), exp(it.median + it.sigma)) else Band(it.median - it.sigma, it.median + it.sigma) }
+        Card(Modifier.fillMaxWidth().reveal(2)) {
+            androidx.compose.animation.Crossfade(u.period to u.offset, label = "chart") { _ ->
+                TimeSeriesChart(
+                    points = u.points.map { SeriesPoint(it.epochDay, it.value?.times(k)) },
+                    color = col,
+                    band = band?.let { Band(it.lo * k, it.hi * k) },
+                    label = { p ->
+                        val y = p.y?.let { "${fmt(it, def.decimals)} $unit".trim() } ?: "no reading"
+                        when {
+                            u.period == Period.DAY && heart -> "%d:%02d".format(p.x / 12, (p.x % 12) * 5) + " · " + y
+                            u.period == Period.DAY -> "${p.x}:00–${p.x + 1}:00 · " + y
+                            else -> Periods.bucketLabel(u.period, Bucket(p.x, p.y)) + " · " + y + if (u.period == Period.HALF || u.period == Period.YEAR) " a day" else ""
+                        }
+                    },
+                    bars = def.sum || def.key == "sleep",
+                )
+            }
+        }
+        Text(when {
+            band != null -> "Shaded: your usual range. Slide across to read a value."
+            u.period == Period.HALF -> "Each bar is a week's daily average. Slide across to read one."
+            u.period == Period.YEAR -> "Each bar is a month's daily average. Slide across to read one."
+            else -> "Slide across to read a value."
+        }, style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
+
+        // Stats row.
+        Spacer(Modifier.height(Space.m))
+        val stats = if (u.period == Period.DAY) listOfNotNull(
+            if (heart) "Lowest" to f(u.cur.min?.value) else null,
+            if (heart) "Highest" to f(u.cur.max?.value) else "Busiest hour" to f(u.cur.max?.value),
+            "Day before" to f(u.prev.total ?: u.prev.avg),
+        ) else listOfNotNull(
+            if (def.sum) "Total" to f(u.cur.total) else null,
+            (if (def.sum) "Best day" else "Highest") to f(u.cur.max?.value),
+            (if (def.sum) "Lowest day" else "Lowest") to f(u.cur.min?.value),
+            if (!def.sum) "Days" to "${u.cur.n}" else null,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(3)) {
+            stats.forEach { (label, v) ->
+                Card(Modifier.weight(1f), padding = Space.m) {
+                    Column {
+                        Text(label.uppercase(), style = KineticType.eyebrow, color = c.textFaint, maxLines = 1)
+                        Spacer(Modifier.height(4.dp))
+                        Text(v ?: "—", style = KineticType.figure, color = if (v == null) c.textFaint else c.text, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        if (u.period != Period.DAY) {
+            val days = minOf(u.window.days, (minOf(u.window.to, LocalDate.now()).toEpochDay() - u.window.from.toEpochDay() + 1).toInt())
+            SectionLabel("Coverage")
+            Text("${u.cur.n} of $days days have a reading" + if (days > u.cur.n) " · ${days - u.cur.n} missing (not counted as zero)" else "", style = KineticType.body, color = c.text)
+        }
+        b?.let {
+            val med = if (def.logScale) exp(it.median) else it.median
+            SectionLabel("Your usual")
+            Text("Usually ${fmt(med * k, def.decimals)} $unit, based on ${it.n} days", style = KineticType.body, color = c.text)
+        }
         SectionLabel("How it's calculated")
         Explain(def.explain + "\n\nYour usual range is the median of the previous ${Baseline.WINDOW_DAYS} days ± a robust spread (1.4826 × MAD), and needs ${Baseline.MIN_N} days. Baseline v${Baseline.VERSION}.")
     }

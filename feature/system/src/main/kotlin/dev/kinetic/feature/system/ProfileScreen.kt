@@ -280,7 +280,7 @@ private fun Insights(p: Profile, ui: ProfileUi, modifier: Modifier) {
                         Text("FITNESS AGE", style = KineticType.eyebrow, color = c.textFaint)
                         Text(if (fa <= 18) "18 or under" else "$fa", style = KineticType.figure, color = c.text)
                     }
-                    Text(age?.let { if (fa < it) "${it - fa} years younger than you are" else if (fa > it) "${fa - it} years older than you are — it moves with training" else "the same as your age" }
+                    Text(age?.let { if (fa < it) (if (fa <= 18) "at least " else "") + "${it - fa} years younger than you are" else if (fa > it) "${fa - it} years older than you are — it moves with training" else "the same as your age" }
                         ?: "Add your birth year to compare", style = KineticType.label, color = c.textDim, textAlign = TextAlign.End, modifier = Modifier.weight(1.3f))
                 }
             }

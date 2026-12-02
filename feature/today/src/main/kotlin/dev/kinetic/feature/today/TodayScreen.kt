@@ -1,5 +1,7 @@
 package dev.kinetic.feature.today
 
+import androidx.compose.foundation.horizontalScroll
+
 import androidx.lifecycle.viewModelScope
 
 import kotlinx.coroutines.flow.stateIn
@@ -215,6 +217,14 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                 Stat("Resting", rhr.today?.let { fmt(it, 0) }, "bpm", c.heart, Modifier.weight(1f)) { nav.metric("rhr") }
             }
 
+            // Trends: every metric opens Day / Week / Month / 6 months / Year.
+            Row(Modifier.fillMaxWidth().padding(top = Space.s).horizontalScroll(rememberScrollState()).reveal(2), horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                listOf("distance" to "Distance", "azm" to "Zone minutes", "calories" to "Calories", "floors" to "Floors", "resp" to "Breathing", "spo2" to "SpO₂", "temp" to "Skin temp").forEach { (k, label) ->
+                    Text("$label  ›", style = KineticType.label, color = c.textDim,
+                        modifier = Modifier.clip(Radius.pill).background(c.surface).border(1.dp, c.line, Radius.pill).pressable({ nav.metric(k) }, "Open $label trends").padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+            }
+
             // Coach: what to do with today, and when to sleep tonight.
             CoachCard(u, nav.recovery, Modifier.padding(top = Space.s).reveal(3))
             DayMotionCard(nav.day, Modifier.padding(top = Space.s).reveal(3))
@@ -229,7 +239,7 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                 QuickAction("Snap meal", KIcons.Meal, c.accent, nav.meal)
                 QuickAction("Activity", KIcons.Activity, c.text, nav.activity)
                 QuickAction("Live HR", KIcons.Heart, c.text, nav.live)
-                QuickAction("Sync", KIcons.System, c.text, nav.sync)
+                QuickAction("Record", KIcons.Route, c.text, nav.record)
             }
 
             // Brief
