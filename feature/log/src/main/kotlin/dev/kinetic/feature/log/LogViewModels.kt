@@ -212,6 +212,9 @@ class ActivityViewModel @Inject constructor(
         .flatMapLatest { id -> if (id == null) flowOf(null) else tracks.forLog(id) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    /** Your weight from Profile, for energy estimates. */
+    val weightKg: StateFlow<Double?> = settings.profile.map { it.weightKg }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     /** All routes (summaries only), for personal-record ranks. */
     val trackHistory: StateFlow<List<dev.kinetic.local.TrackSummary>> = tracks.summaries.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

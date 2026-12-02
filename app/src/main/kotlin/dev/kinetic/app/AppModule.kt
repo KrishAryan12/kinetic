@@ -21,7 +21,7 @@ object AppModule {
     @Provides @Singleton fun auth(@ApplicationContext c: Context) = AuthManager(c)
     @Provides @Singleton fun settings(@ApplicationContext c: Context) = Settings(c)
     @Provides @Singleton fun holder(@ApplicationContext c: Context) = DatabaseHolder(c)
-    @Provides @Singleton fun repo(h: DatabaseHolder) = dev.kinetic.local.HealthRepository(h)
+    @Provides @Singleton fun repo(h: DatabaseHolder, settings: dev.kinetic.local.Settings) = dev.kinetic.local.HealthRepository(h, settings.profile)
     @Provides @Singleton fun logs(h: DatabaseHolder) = dev.kinetic.local.LogRepository(h)
     @Provides @Singleton fun tracks(h: DatabaseHolder, logs: dev.kinetic.local.LogRepository) = dev.kinetic.local.TrackRepository(h, logs)
     @Provides @Singleton fun ble(@ApplicationContext c: Context) = dev.kinetic.ble.HeartRateBle(c)
@@ -44,4 +44,5 @@ abstract class ActionsModule {
     @Binds abstract fun actions(impl: WorkSystemActions): SystemActions
     @Binds abstract fun logActions(impl: WorkLogActions): dev.kinetic.feature.log.LogActions
     @Binds abstract fun recordControl(impl: ServiceRecordControl): dev.kinetic.feature.log.RecordControl
+    @Binds abstract fun syncTrigger(impl: AppSyncTrigger): dev.kinetic.local.SyncTrigger
 }

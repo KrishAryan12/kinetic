@@ -70,6 +70,7 @@ fun ActivityRoute(onBack: () -> Unit, onEdit: (String) -> Unit, vm: ActivityView
     val ui by vm.ui.collectAsStateWithLifecycle()
     val track by vm.track.collectAsStateWithLifecycle()
     val trackHistory by vm.trackHistory.collectAsStateWithLifecycle()
+    val weightKg by vm.weightKg.collectAsStateWithLifecycle()
     val c = Kinetic.colors
     val u = ui
     DetailScaffold(u?.activity?.label ?: "Activity", onBack, c.strain) {
@@ -102,7 +103,7 @@ fun ActivityRoute(onBack: () -> Unit, onEdit: (String) -> Unit, vm: ActivityView
         }
 
         // A route recorded in Kinetic leads the page.
-        track?.let { TrackSection(it, u.hr, u.restHr, u.maxHr, trackHistory) }
+        track?.let { TrackSection(it, u.hr, u.restHr, u.maxHr, trackHistory, weightKg) }
 
         // Headline numbers
         Spacer(Modifier.height(Space.l))

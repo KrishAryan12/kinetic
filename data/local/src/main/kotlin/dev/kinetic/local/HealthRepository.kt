@@ -40,7 +40,11 @@ import java.time.ZoneId
 
 /** Read side for the UI. Turns rows into the pure analytics inputs. Missing days are explicit nulls. */
 @OptIn(ExperimentalCoroutinesApi::class)
-class HealthRepository(private val holder: DatabaseHolder) {
+class HealthRepository(
+    private val holder: DatabaseHolder,
+    /** What you've told Kinetic about yourself; overrides and age-based estimates feed the baselines. */
+    private val profile: Flow<dev.kinetic.analytics.Profile> = kotlinx.coroutines.flow.flowOf(dev.kinetic.analytics.Profile()),
+) {
     private val dao: Flow<KineticDao> = holder.db.filterNotNull().map { it.dao() }
     private val zone get() = ZoneId.systemDefault()
 
@@ -143,8 +147,11 @@ class HealthRepository(private val holder: DatabaseHolder) {
             }
             emitAll(maxHr)
         }
-        combine(daily(HealthType.DAILY_RESTING_HR, 60), max) { rhr, m ->
-            rhr.mapNotNull { it.value }.takeIf { it.size >= 7 }?.let(dev.kinetic.analytics.Baseline::median) to m
+        combine(daily(HealthType.DAILY_RESTING_HR, 60), max, profile) { rhr, m, p ->
+            val rest = p.restHrOverride?.toDouble() ?: rhr.mapNotNull { it.value }.takeIf { it.size >= 7 }?.let(dev.kinetic.analytics.Baseline::median)
+            // Your override, else the higher of the highest you've reached and the age estimate (Tanaka).
+            val maxHr = if (p.maxHrOverride == null && p.birthYear == null) m else dev.kinetic.analytics.Body.maxHr(p, today().year, m)
+            rest to maxHr
         }
     }.distinctUntilChanged()
 

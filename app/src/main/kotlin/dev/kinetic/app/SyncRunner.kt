@@ -34,6 +34,12 @@ class SyncRunner @Inject constructor(
     /** One pass at a time: the minute pulse, the 15-minute worker and a manual sync never overlap. */
     private val lock = Mutex()
 
+    /** The sync running now, for the "syncing" hint and pull to refresh. */
+    private val _busy = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val busy: kotlinx.coroutines.flow.StateFlow<String?> = _busy
+    /** New records from the last live pass, for pull to refresh's result line. */
+    @Volatile var lastLiveRecords = 0; private set
+
     /** Types that change through the day; synced every minute while Kinetic is open and every 15 min otherwise. */
     private val liveTypes = listOf(HealthType.HEART_RATE, HealthType.STEPS, HealthType.DISTANCE, HealthType.TOTAL_CALORIES, HealthType.ACTIVE_ZONE_MINUTES)
 
@@ -45,9 +51,10 @@ class SyncRunner @Inject constructor(
         // A full sync already covers these types and refreshes the widget at its end; never queue behind it (queued
         // live jobs used to run past their time limit, and Android then restricts the app's background work).
         if (!lock.tryLock()) { Log.i(TAG, "live:$trigger skipped, full sync running"); return false }
+        _busy.value = trigger
         try {
             return withTimeoutOrNull(LIVE_BUDGET_MS) { liveLocked(trigger) } ?: false.also { Log.w(TAG, "live:$trigger timed out") }
-        } finally { lock.unlock() }
+        } finally { _busy.value = null; lock.unlock() }
     }
 
     private suspend fun liveLocked(trigger: String): Boolean {
@@ -67,6 +74,7 @@ class SyncRunner @Inject constructor(
         // points parsed and rewritten into the encrypted database each time. The hourly full sync keeps the 6 h net.
         val rep = engine.run(liveTypes, backfillChunks = 0, storeRaw = false, sampleOverlapMs = LIVE_OVERLAP_MS)
         val records = rep.results.sumOf { it.records }
+        lastLiveRecords = records
         db.dao().insertRun(SyncRunEntity(startedMs = rep.startedMs, finishedMs = rep.finishedMs, trigger = "live:$trigger", fake = fake,
             records = records, errorCount = rep.errors.size, authRequired = rep.authRequired, summary = "$records records (live)"))
         db.dao().pruneLiveRuns(System.currentTimeMillis() - 86_400_000L)
@@ -76,7 +84,10 @@ class SyncRunner @Inject constructor(
         return !rep.authRequired
     }
 
-    suspend fun run(trigger: String, backfillChunks: Int = 3): Boolean = lock.withLock { runLocked(trigger, backfillChunks) }
+    suspend fun run(trigger: String, backfillChunks: Int = 3): Boolean = lock.withLock {
+        _busy.value = trigger
+        try { runLocked(trigger, backfillChunks) } finally { _busy.value = null }
+    }
 
     private suspend fun runLocked(trigger: String, backfillChunks: Int): Boolean {
         val fake = settings.isFake()

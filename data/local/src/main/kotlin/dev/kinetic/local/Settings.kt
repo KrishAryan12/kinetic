@@ -25,6 +25,36 @@ class Settings(private val context: Context) {
     private val calIdsKey = stringSetPreferencesKey("calendar_ids")
     private val stepGoalKey = intPreferencesKey("step_goal")
     private val kcalGoalKey = intPreferencesKey("kcal_goal")
+    private val pName = androidx.datastore.preferences.core.stringPreferencesKey("p_name")
+    private val pBirth = intPreferencesKey("p_birth_year")
+    private val pSex = androidx.datastore.preferences.core.stringPreferencesKey("p_sex")
+    private val pHeight = androidx.datastore.preferences.core.doublePreferencesKey("p_height_cm")
+    private val pWeight = androidx.datastore.preferences.core.doublePreferencesKey("p_weight_kg")
+    private val pGoal = androidx.datastore.preferences.core.doublePreferencesKey("p_goal_kg")
+    private val pMax = intPreferencesKey("p_max_hr")
+    private val pRest = intPreferencesKey("p_rest_hr")
+
+    /** About you: kept on this phone only, used for estimates (energy, zones, targets). */
+    val profile: Flow<dev.kinetic.analytics.Profile> = context.dataStore.data.map { p ->
+        dev.kinetic.analytics.Profile(
+            name = p[pName], birthYear = p[pBirth], sex = p[pSex]?.let { s -> runCatching { dev.kinetic.analytics.Sex.valueOf(s) }.getOrNull() },
+            heightCm = p[pHeight], weightKg = p[pWeight], goalWeightKg = p[pGoal], maxHrOverride = p[pMax], restHrOverride = p[pRest],
+        )
+    }
+
+    suspend fun setProfile(v: dev.kinetic.analytics.Profile) {
+        context.dataStore.edit { p ->
+            fun <T> put(k: androidx.datastore.preferences.core.Preferences.Key<T>, x: T?) { if (x == null) p.remove(k) else p[k] = x }
+            put(pName, v.name?.trim()?.take(40)?.ifBlank { null })
+            put(pBirth, v.birthYear?.takeIf { it in 1900..2025 })
+            put(pSex, v.sex?.name)
+            put(pHeight, v.heightCm?.takeIf { it in 80.0..250.0 })
+            put(pWeight, v.weightKg?.takeIf { it in 25.0..300.0 })
+            put(pGoal, v.goalWeightKg?.takeIf { it in 25.0..300.0 })
+            put(pMax, v.maxHrOverride?.takeIf { it in 120..230 })
+            put(pRest, v.restHrOverride?.takeIf { it in 30..110 })
+        }
+    }
 
     /** Fake-data mode: sync reads the built-in generator instead of Google Health. Separate database file. */
     val fakeMode: Flow<Boolean> = context.dataStore.data.map { it[fakeKey] ?: false }

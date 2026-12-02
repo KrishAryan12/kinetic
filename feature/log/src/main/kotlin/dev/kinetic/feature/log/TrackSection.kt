@@ -50,7 +50,7 @@ import dev.kinetic.local.TrackSummary
 
 /** Route, splits, elevation and best efforts for an activity recorded in Kinetic. */
 @Composable
-fun TrackSection(t: SavedTrack, hr: List<Pair<Long, Double>>, rest: Double?, max: Double?, history: List<TrackSummary>) {
+fun TrackSection(t: SavedTrack, hr: List<Pair<Long, Double>>, rest: Double?, max: Double?, history: List<TrackSummary>, weightKg: Double? = null) {
     val c = Kinetic.colors
     val a = t.analysis
     val hasAlt = a.alt.any { it != null }
@@ -84,7 +84,10 @@ fun TrackSection(t: SavedTrack, hr: List<Pair<Long, Double>>, rest: Double?, max
         (if (pace) "Avg pace" else "Avg speed") to (if (pace) "${Pace.pace(a.paceSecPerKm)} /km" else "${Pace.speed(a.avgSpeedMps)} km/h"),
         "Elevation gain" to (if (hasAlt) "${a.gainM.toInt()} m" else "–"),
         (if (pace) "Best pace" else "Top speed") to (if (pace) "${Pace.paceOf(a.maxSpeedMps)} /km" else "${Pace.speed(a.maxSpeedMps)} km/h"),
-        "Elapsed" to Pace.clock(a.elapsedMs),
+        // With your weight (Profile): ACSM energy estimate from speed and climb; else elapsed time.
+        dev.kinetic.analytics.Body.activityKcal(a.sport, weightKg, a.movingMs, a.avgSpeedMps?.takeIf { it > 0 },
+            if (hasAlt && a.distanceM > 0) (a.gainM ?: 0.0) / a.distanceM else 0.0)
+            ?.let { "Energy" to "~${it.toInt()} kcal" } ?: ("Elapsed" to Pace.clock(a.elapsedMs)),
     )
     stats.chunked(3).forEachIndexed { i, row ->
         Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.padding(bottom = Space.s).reveal(2 + i)) {

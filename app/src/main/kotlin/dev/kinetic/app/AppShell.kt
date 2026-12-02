@@ -103,6 +103,8 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
         live = { nav.navigate("live") },
         guide = { nav.navigate("guide") },
         reports = { nav.navigate("data") },
+        profile = { nav.navigate("profile") },
+        record = { nav.navigate("record") },
     )
     val openActivity: (String) -> Unit = { key -> nav.navigate("activity/" + android.net.Uri.encode(key)) }
     val logNav = LogNav(
@@ -138,24 +140,25 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
             predictivePopEnterTransition = { edge -> Transitions.gesturePopEnter(reduced, edge == androidx.activity.BackEventCompat.EDGE_RIGHT) },
             predictivePopExitTransition = { edge -> Transitions.gesturePopExit(reduced, edge == androidx.activity.BackEventCompat.EDGE_RIGHT) },
         ) {
-            screen(Tab.TODAY.route) { TodayRoute(todayNav) }
-            screen(Tab.TIMELINE.route) { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) }
-            screen(Tab.SYSTEM.route) { DataHealthRoute(onData = { nav.navigate("data") }, onGuide = { nav.navigate("guide") }) }
+            screen(Tab.TODAY.route) { dev.kinetic.feature.today.PullToSync { TodayRoute(todayNav) } }
+            screen(Tab.TIMELINE.route) { dev.kinetic.feature.today.PullToSync { TimelineRoute(onSleep = { nav.navigate("sleep") }, onActivity = openActivity) } }
+            screen(Tab.SYSTEM.route) { DataHealthRoute(onData = { nav.navigate("data") }, onGuide = { nav.navigate("guide") }, onProfile = { nav.navigate("profile") }) }
             screen("guide") {
                 GuideScreen(GuideNav(tab = { r -> nav.popBackStack(); tab(r) }, go = { r -> nav.navigate(r) }, back = { nav.popBackStack() }))
             }
             screen("live") { dev.kinetic.feature.log.LiveRoute(onBack = { nav.popBackStack() }) }
+            screen("profile") { dev.kinetic.feature.system.ProfileRoute(onBack = { nav.popBackStack() }) }
             screen("record") {
                 dev.kinetic.feature.log.RecordRoute(onBack = { nav.popBackStack() }, onSaved = { id ->
                     nav.navigate("activity/" + android.net.Uri.encode("l:$id")) { popUpTo("record") { inclusive = true } }
                 })
             }
             screen("data") { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
-            screen(Tab.EXPLORE.route) { ExploreRoute(exploreNav) }
+            screen(Tab.EXPLORE.route) { dev.kinetic.feature.today.PullToSync { ExploreRoute(exploreNav) } }
             screen("food") { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }
             screen("calendar") { dev.kinetic.feature.today.CalendarRoute(onBack = { nav.popBackStack() }) }
             screen("relation/{x}/{y}/{lag}") { RelationRoute(onBack = { nav.popBackStack() }) }
-            screen(Tab.LOG.route) { LogRoute(logNav) }
+            screen(Tab.LOG.route) { dev.kinetic.feature.today.PullToSync { LogRoute(logNav) } }
             screen(
                 "editor?kind={kind}&id={id}&type={type}",
                 arguments = listOf(

@@ -45,13 +45,13 @@ import androidx.compose.ui.draw.clip
 import dev.kinetic.feature.system.DataHealthViewModel.Companion.fmtTime
 
 @Composable
-fun DataHealthRoute(onData: () -> Unit = {}, onGuide: () -> Unit = {}, vm: DataHealthViewModel = hiltViewModel()) {
+fun DataHealthRoute(onData: () -> Unit = {}, onGuide: () -> Unit = {}, onProfile: () -> Unit = {}, vm: DataHealthViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    DataHealthScreen(ui, onSync = vm::syncNow, onSignIn = { vm.signIn() }, onFake = { vm.setFake(it) }, onData = onData, onGuide = onGuide)
+    DataHealthScreen(ui, onSync = vm::syncNow, onSignIn = { vm.signIn() }, onFake = { vm.setFake(it) }, onData = onData, onGuide = onGuide, onProfile = onProfile)
 }
 
 @Composable
-fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit, onFake: (Boolean) -> Unit, onData: () -> Unit = {}, onGuide: () -> Unit = {}) {
+fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit, onFake: (Boolean) -> Unit, onData: () -> Unit = {}, onGuide: () -> Unit = {}, onProfile: () -> Unit = {}) {
     val c = Kinetic.colors
     LazyColumn(
         Modifier.fillMaxSize().background(c.base).padding(horizontal = Space.gutter),
@@ -65,6 +65,13 @@ fun DataHealthScreen(ui: DataHealthUi, onSync: () -> Unit, onSignIn: () -> Unit,
         }
         if (ui.fake) item { Banner("Sample data is on. Everything you see is generated and kept in a separate database.", c.warn) }
 
+        item {
+            Card("YOU") {
+                Line("Profile", "height, weight, age, heart rate")
+                Line("Account", ui.auth)
+                SecondaryButton("Open profile", onProfile, Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
+        }
         item {
             Card("YOUR DATA") {
                 Line("Reports", "weekly, monthly, PDF")

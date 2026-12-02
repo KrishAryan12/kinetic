@@ -1,5 +1,13 @@
 package dev.kinetic.feature.today
 
+import androidx.lifecycle.viewModelScope
+
+import kotlinx.coroutines.flow.stateIn
+
+import kotlinx.coroutines.flow.map
+
+import androidx.compose.animation.core.animateFloat
+
 import androidx.compose.foundation.border
 import androidx.compose.material3.Icon
 import dev.kinetic.designsystem.KIcons
@@ -78,6 +86,8 @@ data class TodayNav(
     val live: () -> Unit = {},
     val guide: () -> Unit = {},
     val reports: () -> Unit = {},
+    val profile: () -> Unit = {},
+    val record: () -> Unit = {},
 )
 
 fun KineticColors.of(s: Signal): Color = when (s) {
@@ -158,12 +168,17 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                     Text(greeting(), style = KineticType.title, color = c.text, modifier = Modifier.semantics { heading() })
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                         val fresh = u.lastSyncMs != null && u.nowMs - u.lastSyncMs < 3 * 3_600_000L
-                        Box(Modifier.size(6.dp).clip(Radius.pill).background(if (fresh) c.ok else c.warn))
-                        Text("  " + syncAge(u.lastSyncMs, u.nowMs).replaceFirstChar(Char::uppercase), style = KineticType.micro, color = c.textDim)
+                        val syncing by androidx.hilt.navigation.compose.hiltViewModel<SyncViewModel>().busy.collectAsStateWithLifecycle()
+                        val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "sync").animateFloat(0.35f, 1f,
+                            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+                        Box(Modifier.size(6.dp).clip(Radius.pill).background((if (syncing != null) c.accent else if (fresh) c.ok else c.warn).copy(alpha = if (syncing != null) pulse else 1f)))
+                        Text("  " + (if (syncing != null && syncing != "foreground") "Syncing…" else syncAge(u.lastSyncMs, u.nowMs).replaceFirstChar(Char::uppercase)), style = KineticType.micro, color = c.textDim)
                         if (u.fake) Text("  ·  Sample data", style = KineticType.micro, color = c.warn)
                     }
                 }
                 RoundButton("?", "How to use Kinetic", nav.guide)
+                Spacer(Modifier.width(Space.s))
+                ProfileButton(nav.profile)
             }
             Spacer(Modifier.height(Space.xl))
 
@@ -430,4 +445,25 @@ private fun PlanSection(u: TodayUi.Ready, nav: TodayNav) {
             }
         }
     }
+}
+
+/** Your initials (or a person) in a champagne ring: opens Profile. */
+@Composable
+private fun ProfileButton(onClick: () -> Unit) {
+    val c = Kinetic.colors
+    val vm = androidx.hilt.navigation.compose.hiltViewModel<ProfileBadgeViewModel>()
+    val initials by vm.initials.collectAsStateWithLifecycle()
+    Box(Modifier.size(40.dp).pressable(onClick, "Profile").clip(Radius.pill)
+        .background(Brush.linearGradient(listOf(c.accentHi, c.accent, c.accentDeep))), contentAlignment = Alignment.Center) {
+        val i = initials
+        if (i.isNullOrEmpty()) androidx.compose.material3.Icon(dev.kinetic.designsystem.KIcons.Person, null, tint = Color(0xFF1A1610), modifier = Modifier.size(20.dp))
+        else Text(i, style = KineticType.label, color = Color(0xFF1A1610))
+    }
+}
+
+@dagger.hilt.android.lifecycle.HiltViewModel
+class ProfileBadgeViewModel @javax.inject.Inject constructor(settings: dev.kinetic.local.Settings) : androidx.lifecycle.ViewModel() {
+    val initials: kotlinx.coroutines.flow.StateFlow<String?> = settings.profile.map { p ->
+        p.name?.split(' ')?.filter { it.isNotBlank() }?.take(2)?.joinToString("") { it.first().uppercase() }
+    }.stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
 }
