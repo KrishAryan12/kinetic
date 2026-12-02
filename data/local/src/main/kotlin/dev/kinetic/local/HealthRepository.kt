@@ -132,6 +132,14 @@ class HealthRepository(
         d.observeSamples(type.id, fromMs - 6 * 3_600_000L, toMs).map { rows -> IntervalMerge.total(rows.map { it.span() }, fromMs, toMs) }
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
+    /** Hourly totals of an interval type (steps) from [startMs], merged across sources; null hours had no record. */
+    fun hourly(type: HealthType, startMs: Long, hours: Int = 24): Flow<List<Double?>> = dao.flatMapLatest { d ->
+        d.observeSamples(type.id, startMs - 6 * 3_600_000L, startMs + hours * 3_600_000L).map { rows ->
+            val spans = rows.map { it.span() }
+            (0 until hours).map { i -> IntervalMerge.total(spans, startMs + i * 3_600_000L, startMs + (i + 1) * 3_600_000L) }
+        }
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
     /** Resting heart rate median over the last 60 days and highest heart rate in the last 180 days (load inputs). */
     fun loadBaselines(): Flow<Pair<Double?, Double?>> = dao.flatMapLatest { d ->
         // Highest heart rate in 180 days. Scanning months of samples took tens of seconds and, as a live query,
