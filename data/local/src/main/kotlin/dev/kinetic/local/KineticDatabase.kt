@@ -42,14 +42,20 @@ abstract class KineticDatabase : RoomDatabase() {
         fun open(context: Context, fake: Boolean = false): KineticDatabase {
             val t0 = System.currentTimeMillis()
             System.loadLibrary("sqlcipher")
+            val name = if (fake) FAKE_NAME else NAME
             val pass = DatabaseKey(context).passphrase()
             val t1 = System.currentTimeMillis()
-            val db = Room.databaseBuilder(context, KineticDatabase::class.java, if (fake) FAKE_NAME else NAME)
-                .openHelperFactory(SupportOpenHelperFactory(pass))
+            // Raw key (no PBKDF2) once the file has been moved over; see RawKeyMigration.
+            val key = RawKeyMigration.keyFor(context, name, pass)
+            val rawKey = key.size != pass.size
+            val t2 = System.currentTimeMillis()
+            val db = Room.databaseBuilder(context, KineticDatabase::class.java, name)
+                .openHelperFactory(SupportOpenHelperFactory(key))
                 .build()
             // Open now (key derivation, migrations) so the cost is measured here, not hidden in the first query.
             db.openHelper.writableDatabase
-            android.util.Log.i("Kinetic", "db open: key ${t1 - t0} ms, open ${System.currentTimeMillis() - t1} ms")
+            if (rawKey) RawKeyMigration.openedWithRawKey(context, name)
+            android.util.Log.i("Kinetic", "db open: key ${t1 - t0} ms, check ${t2 - t1} ms, open ${System.currentTimeMillis() - t2} ms, raw=$rawKey")
             return db
         }
     }
@@ -64,9 +70,21 @@ class DatabaseKey(private val context: Context) {
     private val file get() = File(context.noBackupFilesDir, "db.key")
 
     fun passphrase(): ByteArray {
-        if (file.exists()) runCatching { return unwrap(file.readBytes()) }.onFailure {
-            // Keystore key lost (e.g. device restore): start a fresh encrypted cache.
-            context.deleteDatabase(KineticDatabase.NAME)
+        if (file.exists()) {
+            // Retry once: a Keystore hiccup must never cost the database.
+            repeat(2) { attempt ->
+                runCatching { return unwrap(file.readBytes()) }
+                if (attempt == 0) Thread.sleep(300)
+            }
+            // Keystore key really lost (e.g. device restore). Set the old files aside instead of deleting them and
+            // start a fresh encrypted cache; health data comes back from Google Health.
+            val stamp = System.currentTimeMillis()
+            file.renameTo(File(file.path + ".unreadable-$stamp"))
+            listOf(KineticDatabase.NAME, KineticDatabase.FAKE_NAME).forEach { n ->
+                val db = context.getDatabasePath(n)
+                listOf("", "-wal", "-shm", ".pre-rawkey").map { File(db.path + it) }.filter { it.exists() }
+                    .forEach { it.renameTo(File(it.path + ".unreadable-$stamp")) }
+            }
         }
         val pass = ByteArray(32).also { SecureRandom().nextBytes(it) }
         file.writeBytes(wrap(pass))

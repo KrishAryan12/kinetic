@@ -91,3 +91,5 @@
 | 2026-12-03 | Routes drawn on the phone without map tiles | A tile server would learn where you run; the route shape, colours and markers carry the story |
 | 2026-12-03 | Profile stored in DataStore on the phone; estimates cite their formula and say what they need | Profile data is personal; every estimate shown as an estimate, not advice |
 | 2026-12-03 | Pull to sync runs the fast pass in the foreground and queues a full sync | Fast feedback; slower types (sleep, daily vitals) still arrive |
+| 2026-12-03 | SQLCipher raw key (`x'…'`) instead of PBKDF2 on the passphrase; one-time copy-verify-swap migration | The passphrase is already 256 random bits, so PBKDF2 added 1.7 s per cold open and no strength. Copying (not `PRAGMA rekey`) never touches the original until the copy is verified |
+| 2026-12-03 | Lost Keystore key sets the database aside instead of deleting it | A transient Keystore error must never cost manual logs |

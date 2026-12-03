@@ -4,6 +4,17 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-03
+### Changed
+- **Faster database open**: about 1.7 s → about 0.1 s. The encrypted database now uses its 256-bit random key
+  directly instead of running it through PBKDF2. Same AES-256 encryption. Existing databases are moved over once:
+  copied under the new key, checked (integrity, schema version, every table's row count), and only then swapped in.
+  The old file is kept until the next launch opens the new one. Any failure leaves the old file in use. The copy
+  also compacts the file.
+### Fixed
+- If the Keystore key ever can't unwrap the database key, the database is now retried and then set aside instead
+  of deleted.
+
 ## [0.12.0] - 2026-12-03
 ### Added
 - **Record**: run, walk, hike or ride with GPS. Live distance, pace or speed, moving time, climb and heart rate; a

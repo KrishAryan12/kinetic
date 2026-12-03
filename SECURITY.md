@@ -27,6 +27,6 @@ Out of scope: rooted devices, and issues in Google Health, Gemini Nano/AICore or
 
 ## Design notes
 
-- Database: SQLCipher, with its key wrapped by the Android Keystore.
+- Database: SQLCipher (AES-256), keyed with 32 random bytes used as a raw key, wrapped by the Android Keystore.
 - Backups: PBKDF2-SHA256 (310,000 iterations) and AES-256-GCM, with a passphrase only the user knows.
 - No backend, analytics or crash reporting.

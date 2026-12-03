@@ -111,7 +111,7 @@ your own data.
 
 - **Network use.** The app makes only two kinds of request: Google Health API sync (OAuth, read scopes plus an
   optional write scope) and Open Food Facts barcode lookups. Barcode lookups send the barcode only.
-- **Encryption at rest.** The database uses SQLCipher, with its key wrapped by the Android Keystore.
+- **Encryption at rest.** The database uses SQLCipher (AES-256) with a random 256-bit key wrapped by the Android Keystore.
 - **Backups.** These are encrypted with PBKDF2-SHA256 (310 k iterations) and AES-256-GCM, using a passphrase only you
   know.
 - **Food recognition.** Gemini Nano runs on-device through AICore, so photos never leave the phone.
