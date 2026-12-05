@@ -123,7 +123,10 @@ class RecordService : Service(), LocationListener, SensorEventListener {
 
     override fun onLocationChanged(l: Location) {
         if (!l.hasAccuracy()) return
-        session.onFix(l.time, l.latitude, l.longitude, if (l.hasAltitude()) l.altitude else null, l.accuracy)
+        val msl = if (android.os.Build.VERSION.SDK_INT >= 34 && l.hasMslAltitude()) l.mslAltitudeMeters else null
+        val vAcc = if (android.os.Build.VERSION.SDK_INT >= 34 && l.hasMslAltitudeAccuracy()) l.mslAltitudeAccuracyMeters
+            else if (l.hasVerticalAccuracy()) l.verticalAccuracyMeters else null
+        session.onFix(l.time, l.latitude, l.longitude, if (l.hasAltitude()) l.altitude else null, l.accuracy, msl, vAcc)
     }
 
     override fun onProviderDisabled(provider: String) { session.onError("Location is turned off") }

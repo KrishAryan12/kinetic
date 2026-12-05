@@ -58,7 +58,10 @@ class LogStoreTest {
             v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM experiment").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
             // v6: recorded routes.
             v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM track").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
-            assertEquals(6, v2.openHelper.readableDatabase.version)
+            // v7: road trips.
+            v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM trip").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+            v2.openHelper.readableDatabase.query("SELECT COUNT(*) FROM trip_leg").use { it.moveToFirst(); assertEquals(0, it.getInt(0)) }
+            assertEquals(7, v2.openHelper.readableDatabase.version)
         } finally { v2.close() }
     }
 

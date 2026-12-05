@@ -204,8 +204,26 @@ class ActivityViewModel @Inject constructor(
     private val settings: Settings,
     private val actions: LogActions,
     private val tracks: dev.kinetic.local.TrackRepository,
+    private val tripRepo: dev.kinetic.local.TripRepository,
 ) : ViewModel() {
     val key: String = android.net.Uri.decode(saved.get<String>("key").orEmpty())
+
+    /** Every trip, and the ones this ride belongs to. */
+    val trips: StateFlow<List<dev.kinetic.local.TripSummary>> = tripRepo.trips.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val inTrips: StateFlow<List<String>> = repo.activity(key).map { it?.localId }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else tracks.forLog(id) }
+        .flatMapLatest { t -> if (t == null) flowOf(emptyList()) else tripRepo.tripsOfTrack(t.id) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun changeSport(s: dev.kinetic.analytics.Sport) = viewModelScope.launch { track.value?.logId?.let { tracks.changeSport(it, s) } }
+    fun toggleTrip(tripId: String) = viewModelScope.launch {
+        val t = track.value ?: return@launch
+        if (tripId in inTrips.value) tripRepo.remove(tripId, t.id) else tripRepo.add(tripId, t.id)
+    }
+    fun newTripWith(name: String) = viewModelScope.launch {
+        val t = track.value ?: return@launch
+        val id = tripRepo.create(name, activate = false); tripRepo.add(id, t.id)
+    }
 
     /** The recorded route, when this activity was recorded in Kinetic. */
     val track: StateFlow<dev.kinetic.local.SavedTrack?> = repo.activity(key).map { it?.localId }.distinctUntilChanged()

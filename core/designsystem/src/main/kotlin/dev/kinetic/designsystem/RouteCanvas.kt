@@ -80,7 +80,8 @@ fun RouteCanvas(
     val reduced = Kinetic.reducedMotion
     val progress = remember(route?.xs?.size?.takeIf { !live }) { Animatable(if (animate && !reduced && !live) 0f else 1f) }
     LaunchedEffect(progress) { if (progress.value < 1f) progress.animateTo(1f, tween(1400, easing = FastOutSlowInEasing)) }
-    val pulse = rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "p")
+    // Only a live route ticks every frame; a finished one is drawn once.
+    val pulse = if (!live) null else rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "p")
     val text = rememberTextMeasurer()
 
     Canvas(modifier.semantics { contentDescription = description }) {
@@ -123,7 +124,7 @@ fun RouteCanvas(
         drawCircle(c.base, 6.dp.toPx(), s); drawCircle(c.ok, 6.dp.toPx(), s, style = Stroke(2.5.dp.toPx()))
         val e = px(upto)
         if (live) {
-            val k = pulse.value
+            val k = pulse?.value ?: 0f
             drawCircle(c.accent.copy(alpha = (1 - k) * 0.45f), (8 + 18 * k).dp.toPx(), e)
             drawCircle(c.base, 7.dp.toPx(), e); drawCircle(c.accentHi, 5.dp.toPx(), e)
         } else if (progress.value >= 1f) {

@@ -57,7 +57,6 @@ fun KineticRefresh(onRefresh: suspend () -> String?, modifier: Modifier = Modifi
     var refreshing by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(message) { if (message != null) { delay(2_600); message = null } }
-    val spin by rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "a")
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -73,6 +72,8 @@ fun KineticRefresh(onRefresh: suspend () -> String?, modifier: Modifier = Modifi
         modifier = modifier,
         indicator = {
             val f = state.distanceFraction
+            // The spinner ticks only while a sync runs, not on every tab all the time.
+            val spin = if (!refreshing) null else rememberInfiniteTransition(label = "spin").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "a")
             Box(
                 Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp)
                     .graphicsLayer { translationY = (if (refreshing) 1f else f.coerceAtMost(1.4f)) * 56.dp.toPx() - 40.dp.toPx(); alpha = if (refreshing) 1f else f.coerceIn(0f, 1f) }
@@ -83,7 +84,7 @@ fun KineticRefresh(onRefresh: suspend () -> String?, modifier: Modifier = Modifi
                 Canvas(Modifier.size(22.dp)) {
                     val sw = 2.4.dp.toPx()
                     drawCircle(c.line, size.minDimension / 2 - sw / 2, style = Stroke(sw))
-                    if (refreshing) drawArc(c.accent, spin, 100f, false, style = Stroke(sw, cap = StrokeCap.Round))
+                    if (refreshing) drawArc(c.accent, spin?.value ?: 0f, 100f, false, style = Stroke(sw, cap = StrokeCap.Round))
                     else drawArc(c.accent, -90f, 360f * f.coerceIn(0f, 1f), false, style = Stroke(sw, cap = StrokeCap.Round))
                 }
             }

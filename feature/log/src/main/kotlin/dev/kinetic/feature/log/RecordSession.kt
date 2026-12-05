@@ -44,6 +44,9 @@ data class RecState(
     val movingMs: Long = 0,
     val gainM: Double = 0.0,
     val speedMps: Double? = null,
+    val topSpeedMps: Double? = null,
+    /** Current altitude above sea level (m), when known. */
+    val altitudeM: Double? = null,
     val autoPaused: Boolean = false,
     val splits: List<Split> = emptyList(),
     /** The route so far (same list instance grows; [version] changes when it does). */
@@ -66,6 +69,7 @@ data class RecState(
 @Singleton
 class RecordSession @Inject constructor(
     private val tracks: TrackRepository,
+    private val trips: dev.kinetic.local.TripRepository,
     private val control: RecordControl,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -79,6 +83,8 @@ class RecordSession @Inject constructor(
     private var draftJob: Job? = null
     @Volatile private var baroAlt: Double? = null
     @Volatile var hasBarometer = false
+    /** GPS sea-level altitude minus barometric altitude, sampled on fixes with good vertical accuracy. */
+    private val baroOffsets = ArrayList<Double>()
 
     /** Opens GPS so it can lock on while you pick a sport; nothing is recorded yet. */
     fun prepare(sport: Sport) {
@@ -98,8 +104,8 @@ class RecordSession @Inject constructor(
         val s = _state.value
         if (s.active) return
         id = UUID.randomUUID().toString()
-        synchronized(fixLock) { builder = TrackBuilder(s.sport, hasBarometer) }
-        _state.update { it.copy(phase = RecPhase.RECORDING, startMs = System.currentTimeMillis(), pausedMs = 0, pausedAt = null, distanceM = 0.0, movingMs = 0, gainM = 0.0, splits = emptyList(), route = emptyList(), version = 0, baro = hasBarometer) }
+        synchronized(fixLock) { builder = TrackBuilder(s.sport, hasBarometer); baroOffsets.clear() }
+        _state.update { it.copy(phase = RecPhase.RECORDING, startMs = System.currentTimeMillis(), pausedMs = 0, pausedAt = null, distanceM = 0.0, movingMs = 0, gainM = 0.0, topSpeedMps = null, splits = emptyList(), route = emptyList(), version = 0, baro = hasBarometer) }
         control.startService()
         draftJob?.cancel()
         draftJob = scope.launch { while (isActive) { delay(15_000); saveDraft() } }
@@ -121,10 +127,13 @@ class RecordSession @Inject constructor(
         _state.update { it.copy(phase = RecPhase.SAVING) }
         draftJob?.cancel()
         control.stopService()
-        val b = synchronized(fixLock) { builder.also { builder = null } } ?: run { _state.value = RecState(sport = s.sport); return null }
-        val pts = b.points.toList()
+        val (b, offset) = synchronized(fixLock) { (builder to baroOffset()).also { builder = null } }
+        if (b == null) { _state.value = RecState(sport = s.sport); return null }
+        // The barometer gives clean climbs but drifts in absolute height with the weather; shift the whole ride by
+        // one constant (median GPS offset) so heights are above sea level. A constant shift leaves climb unchanged.
+        val pts = b.points.toList().let { l -> if (b.baro && offset != null) l.map { f -> f.copy(alt = f.alt?.plus(offset)) } else l }
         val logId = if (pts.size >= 2 && b.stats.distanceM >= 10) runCatching { tracks.finish(id, s.sport, b.baro, pts, title, rpe, notes) }.getOrNull() else null
-        if (logId == null) runCatching { tracks.discard(id) }
+        if (logId == null) runCatching { tracks.discard(id) } else runCatching { trips.attachToActive(id) }
         _state.value = RecState(sport = s.sport)
         logId
     }
@@ -136,19 +145,29 @@ class RecordSession @Inject constructor(
         _state.value = RecState(sport = _state.value.sport)
     }
 
-    /** From the service: a raw location fix. */
-    fun onFix(t: Long, lat: Double, lon: Double, gpsAlt: Double?, acc: Float) {
+    private fun baroOffset(): Double? = baroOffsets.takeIf { it.size >= 5 }?.sorted()?.let { it[it.size / 2] }
+
+    /**
+     * From the service: a raw location fix. [mslAlt] is GPS height above sea level and [vAcc] its accuracy (m),
+     * when the phone reports them.
+     */
+    fun onFix(t: Long, lat: Double, lon: Double, gpsAlt: Double?, acc: Float, mslAlt: Double? = null, vAcc: Float? = null) {
         _state.update { it.copy(accuracyM = acc, lastFixMs = System.currentTimeMillis()) }
         if (_state.value.phase != RecPhase.RECORDING) return
         synchronized(fixLock) {
             val b = builder ?: return
-            val alt = if (b.baro) baroAlt else gpsAlt
+            val baro = baroAlt
+            if (b.baro && baro != null && mslAlt != null && vAcc != null && vAcc <= 12f && baroOffsets.size < 2000) baroOffsets += mslAlt - baro
+            val alt = if (b.baro) baro else (mslAlt ?: gpsAlt)
             if (!b.add(Fix(t, lat, lon, alt, acc))) return
             val st = b.stats
+            val speed = b.currentSpeed()
+            val shown = if (b.baro) baro?.let { a -> baroOffset()?.let { a + it } } ?: mslAlt else mslAlt ?: gpsAlt
             // The screen gets a snapshot: the builder's own list keeps growing on this thread.
             _state.update {
                 it.copy(
-                    distanceM = st.distanceM, movingMs = st.movingMs, gainM = st.gainM, speedMps = b.currentSpeed(),
+                    distanceM = st.distanceM, movingMs = st.movingMs, gainM = st.gainM, speedMps = speed,
+                    topSpeedMps = listOfNotNull(it.topSpeedMps, speed).maxOrNull(), altitudeM = shown,
                     autoPaused = !st.moving && st.distanceM > 0, splits = st.splits.toList(), route = b.points.toList(), version = it.version + 1,
                 )
             }

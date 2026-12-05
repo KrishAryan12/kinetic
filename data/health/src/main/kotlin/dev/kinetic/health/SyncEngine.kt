@@ -38,6 +38,9 @@ data class SyncReport(
     val errors get() = results.filter { it.error != null }
 }
 
+/** How far back a live pass may reach to catch a late watch upload. */
+private const val LIVE_CATCHUP_MS = 6 * 3_600_000L
+
 /**
  * Pulls Google Health into the local store.
  * - Incremental: [syncedUntil − overlap, now), every run, newest data first.
@@ -81,7 +84,18 @@ class SyncEngine(
         if (st.unsupported && (st.lastErrorMs ?: 0) > now - day) return TypeResult(type, 0, "unsupported: ${st.lastError}")
         val overlap = if (type.shape == Shape.SESSION || type.shape == Shape.DAILY) config.sessionOverlapHours * hour
             else sampleOverlapMs ?: (config.sampleOverlapHours * hour)
-        val from = (st.syncedUntilMs ?: (now - config.initialLookbackDays * day)) - overlap
+        var from = (st.syncedUntilMs ?: (now - config.initialLookbackDays * day)) - overlap
+        // Live pass (short overlap) on a sample type: if the newest stored reading is older than the overlap, the
+        // watch's upload is lagging. Reach back to just before that reading (at most 6 h) so the late batch is picked
+        // up on the next pass, not an hour later by the full sync.
+        // Only heart rate: it streams all day, so its newest reading marks where the watch's upload got to. Sparse types
+        // (SpO2, skin temperature) have an hours-old newest reading by nature and would refetch hours every minute.
+        if (sampleOverlapMs != null && type == HealthType.HEART_RATE && st.syncedUntilMs != null) {
+            val floor = now - LIVE_CATCHUP_MS
+            val latest = store.latestSampleMs(type, floor)
+            val catchUp = maxOf(floor, (latest ?: floor) - 10 * 60_000L)
+            if (catchUp < from) from = catchUp
+        }
         val r = fetchWindow(type, st, from, now, storeRaw, detectDeletions = true)
         val next = r.state.copy(
             syncedUntilMs = if (r.error == null) now else r.state.syncedUntilMs,

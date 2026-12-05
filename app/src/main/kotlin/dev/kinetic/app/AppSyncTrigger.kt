@@ -13,15 +13,20 @@ class AppSyncTrigger @Inject constructor(@ApplicationContext private val ctx: Co
     override val busy: StateFlow<String?> = runner.busy
 
     override suspend fun refresh(): String {
-        val running = runner.busy.value
-        if (running != null && !running.startsWith("foreground") && running != "pull") return "A full sync is running — new data lands as it arrives"
-        val ok = runCatching { runner.live("pull") }.getOrDefault(false)
-        // The slower types (sleep, daily vitals) come with the full sync; make sure one is queued.
-        SyncScheduler.syncNow(ctx, "pull")
-        return when {
-            !ok -> "Couldn't reach Google Health just now"
-            runner.lastLiveRecords > 0 -> "Up to date · ${runner.lastLiveRecords} new readings"
-            else -> "Up to date"
+        val r = runCatching { runner.pull() }.getOrElse { return "Sync failed: ${it.message ?: it.javaClass.simpleName}" }
+        // The slower types (sleep, daily vitals) come with the full sync. Queue one only if the last is over 15 min
+        // old: queueing one on every pull kept a full sync running, and the next pull collided with it.
+        val lastFull = runner.lastFullSyncMs()
+        if (lastFull == null || System.currentTimeMillis() - lastFull > 15 * 60_000L) SyncScheduler.syncNow(ctx, "pull-full")
+        return when (r) {
+            is SyncRunner.Pull.SignIn -> "Google Health needs you to sign in again (System › Account)"
+            is SyncRunner.Pull.StillBusy -> "Still syncing everything; new data lands as it arrives"
+            is SyncRunner.Pull.TimedOut -> "Google Health is slow right now; trying again in the background"
+            is SyncRunner.Pull.Done -> when {
+                r.failedTypes > 0 && r.records == 0 -> "Couldn't reach Google Health" + (r.error?.let { " (${it.take(60)})" } ?: "")
+                r.records > 0 -> "Up to date · ${r.records} new readings"
+                else -> "Up to date · nothing new from your watch yet"
+            }
         }
     }
 }

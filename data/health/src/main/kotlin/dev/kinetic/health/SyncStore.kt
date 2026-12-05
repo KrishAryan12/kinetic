@@ -40,4 +40,6 @@ interface SyncStore {
     suspend fun markSessionsDeleted(names: Set<String>, atMs: Long)
     /** Keeps the raw page briefly for debugging and reprocessing; the store expires it. */
     suspend fun putRaw(type: HealthType, fetchedAtMs: Long, json: String)
+    /** Start of the newest stored sample of [type] at or after [sinceMs], or null. */
+    suspend fun latestSampleMs(type: HealthType, sinceMs: Long): Long? = null
 }

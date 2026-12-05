@@ -156,6 +156,19 @@ private fun EmptyToday(fake: Boolean, nav: TodayNav) {
 
 private fun greeting(): String = when (LocalTime.now().hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Good night" }
 
+/**
+ * The sync status dot. While syncing it pulses in the draw phase only: reading the animation in composition used to
+ * recompose the whole Today screen every frame (an ANR on 2026-12-05).
+ */
+@Composable
+private fun SyncDot(syncing: Boolean, idle: androidx.compose.ui.graphics.Color) {
+    val c = Kinetic.colors
+    if (!syncing) { Box(Modifier.size(6.dp).clip(Radius.pill).background(idle)); return }
+    val pulse = androidx.compose.animation.core.rememberInfiniteTransition(label = "sync").animateFloat(0.35f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
+    androidx.compose.foundation.Canvas(Modifier.size(6.dp)) { drawCircle(c.accent.copy(alpha = pulse.value)) }
+}
+
 @Composable
 fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
     val c = Kinetic.colors
@@ -172,9 +185,7 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                         val fresh = u.lastSyncMs != null && u.nowMs - u.lastSyncMs < 3 * 3_600_000L
                         val syncing by androidx.hilt.navigation.compose.hiltViewModel<SyncViewModel>().busy.collectAsStateWithLifecycle()
-                        val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "sync").animateFloat(0.35f, 1f,
-                            androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "a")
-                        Box(Modifier.size(6.dp).clip(Radius.pill).background((if (syncing != null) c.accent else if (fresh) c.ok else c.warn).copy(alpha = if (syncing != null) pulse else 1f)))
+                        SyncDot(syncing != null, if (fresh) c.ok else c.warn)
                         Text("  " + (if (syncing != null && syncing != "foreground") "Syncing…" else syncAge(u.lastSyncMs, u.nowMs).replaceFirstChar(Char::uppercase)), style = KineticType.micro, color = c.textDim)
                         if (u.fake) Text("  ·  Sample data", style = KineticType.micro, color = c.warn)
                     }

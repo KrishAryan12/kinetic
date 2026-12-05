@@ -115,6 +115,7 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
         openActivity = openActivity,
         live = { nav.navigate("live") },
         record = { nav.navigate("record") },
+        trips = { nav.navigate("trips") },
     )
     val exploreNav = ExploreNav(relation = { x, y, lag -> nav.navigate("relation/${android.net.Uri.encode(x)}/${android.net.Uri.encode(y)}/$lag") })
     val route = entry?.destination?.route
@@ -151,10 +152,12 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
             screen("day") { dev.kinetic.feature.today.DayMotionRoute(onBack = { nav.popBackStack() }, onActivity = openActivity) }
             screen("profile") { dev.kinetic.feature.system.ProfileRoute(onBack = { nav.popBackStack() }) }
             screen("record") {
-                dev.kinetic.feature.log.RecordRoute(onBack = { nav.popBackStack() }, onSaved = { id ->
+                dev.kinetic.feature.log.RecordRoute(onBack = { nav.popBackStack() }, onTrips = { nav.navigate("trips") }, onSaved = { id ->
                     nav.navigate("activity/" + android.net.Uri.encode("l:$id")) { popUpTo("record") { inclusive = true } }
                 })
             }
+            screen("trips") { dev.kinetic.feature.log.TripsRoute(onBack = { nav.popBackStack() }, onOpen = { id -> nav.navigate("trip/$id") }) }
+            screen("trip/{id}") { dev.kinetic.feature.log.TripRoute(onBack = { nav.popBackStack() }, onActivity = openActivity) }
             screen("data") { dev.kinetic.feature.system.DataRoute(onBack = { nav.popBackStack() }) }
             screen(Tab.EXPLORE.route) { dev.kinetic.feature.today.PullToSync { ExploreRoute(exploreNav) } }
             screen("food") { dev.kinetic.feature.log.FoodRoute(onBack = { nav.popBackStack() }, onDone = { nav.popBackStack() }) }

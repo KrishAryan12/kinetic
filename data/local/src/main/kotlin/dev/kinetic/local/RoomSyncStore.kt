@@ -15,6 +15,7 @@ class RoomSyncStore(private val db: KineticDatabase) : SyncStore {
     private val dao = db.dao()
 
     override suspend fun state(type: HealthType) = dao.state(type.id)?.toModel()
+    override suspend fun latestSampleMs(type: HealthType, sinceMs: Long): Long? = dao.latestSampleMs(type.id, sinceMs)
     override suspend fun saveState(state: TypeSyncState) = dao.upsertState(state.toEntity())
     override suspend fun upsertSamples(records: List<SampleRecord>) = records.chunked(5000).forEach { c -> dao.upsertSamples(c.map { it.toEntity() }) }
     override suspend fun upsertSessions(records: List<SessionRecord>) = dao.upsertSessions(records.map { it.toEntity() })

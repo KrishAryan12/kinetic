@@ -60,6 +60,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
+private val COURT = setOf("BADMINTON", "SQUASH", "TENNIS", "TABLE_TENNIS", "PADDLE", "RACQUETBALL", "PICKLEBALL", "VOLLEYBALL", "BASKETBALL", "FOOTBALL", "SOCCER", "FUTSAL")
 private val dayTime = DateTimeFormatter.ofPattern("EEE d MMM · HH:mm")
 private val shortDay = DateTimeFormatter.ofPattern("d MMM")
 private val hhmm = DateTimeFormatter.ofPattern("HH:mm")
@@ -71,6 +72,8 @@ fun ActivityRoute(onBack: () -> Unit, onEdit: (String) -> Unit, vm: ActivityView
     val track by vm.track.collectAsStateWithLifecycle()
     val trackHistory by vm.trackHistory.collectAsStateWithLifecycle()
     val weightKg by vm.weightKg.collectAsStateWithLifecycle()
+    val trips by vm.trips.collectAsStateWithLifecycle()
+    val inTrips by vm.inTrips.collectAsStateWithLifecycle()
     val c = Kinetic.colors
     val u = ui
     DetailScaffold(u?.activity?.label ?: "Activity", onBack, c.strain) {
@@ -103,7 +106,20 @@ fun ActivityRoute(onBack: () -> Unit, onEdit: (String) -> Unit, vm: ActivityView
         }
 
         // A route recorded in Kinetic leads the page.
-        track?.let { TrackSection(it, u.hr, u.restHr, u.maxHr, trackHistory, weightKg) }
+        track?.let { t ->
+            TrackSection(t, u.hr, u.restHr, u.maxHr, trackHistory, weightKg)
+            if (t.analysis.sport == dev.kinetic.analytics.Sport.RIDE || t.analysis.sport == dev.kinetic.analytics.Sport.MOTO) {
+                val st = remember(t) { dev.kinetic.analytics.Ride.stats(t.analysis) }
+                RiderStats(t.analysis, st)
+            }
+            RouteActions(t, a.label, trips, inTrips, vm::changeSport, vm::toggleTrip, vm::newTripWith)
+        }
+
+        // Court sports: games, breaks and recovery from heart rate.
+        if (a.type in COURT && track == null) {
+            val court = remember(u.hr.size, a.startMs, a.endMs) { dev.kinetic.analytics.Court.analyze(u.hr, a.startMs, a.endMs, u.restHr, u.maxHr) }
+            court?.let { CourtSection(it, a.startMs, a.endMs) }
+        }
 
         // Headline numbers
         Spacer(Modifier.height(Space.l))

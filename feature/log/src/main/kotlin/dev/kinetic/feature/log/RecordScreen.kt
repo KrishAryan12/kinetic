@@ -94,6 +94,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -103,6 +104,7 @@ import javax.inject.Inject
 class RecordViewModel @Inject constructor(
     val session: RecordSession,
     private val tracks: TrackRepository,
+    private val trips: dev.kinetic.local.TripRepository,
     repo: HealthRepository,
 ) : ViewModel() {
     val state: StateFlow<RecState> = session.state
@@ -110,6 +112,7 @@ class RecordViewModel @Inject constructor(
     /** The live route, recomputed off the main thread at most once per new fix. */
     val route: StateFlow<RouteView?> = session.state.map { it.version to it.route }.distinctUntilChanged { a, b -> a.first == b.first }
         .conflate()
+        .onEach { (_, pts) -> if (pts.size > 1500) kotlinx.coroutines.delay(3_000) }
         .map { (_, pts) -> if (pts.size < 2) null else liveRoute(pts, Track.analyze(pts, session.state.value.sport, session.state.value.baro)) }
         .flowOn(kotlinx.coroutines.Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -118,6 +121,9 @@ class RecordViewModel @Inject constructor(
     val heart: StateFlow<Pair<Long, Double>?> = session.state.map { it.startMs }.distinctUntilChanged().flatMapLatest { s ->
         if (s == null) flowOf(null) else repo.heartRate(s - 5 * 60_000L, s + 12 * 3_600_000L).map { it.lastOrNull() }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** The road trip new rides join, if one is on. */
+    val activeTrip: StateFlow<dev.kinetic.local.TripEntity?> = trips.active.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** An unfinished recording left by a crash or a killed app. */
     val draft = MutableStateFlow<TrackEntity?>(null)
@@ -132,7 +138,7 @@ class RecordViewModel @Inject constructor(
             val sport = Sport.of(d.sport) ?: Sport.RUN
             val pts = runCatching { TrackCodec.decode(d.points) }.getOrNull()
             val id = if (pts != null && pts.size >= 2) runCatching { tracks.finish(d.id, sport, d.baro, pts, null, null, null) }.getOrNull() else null
-            if (id == null) tracks.discard(d.id)
+            if (id == null) tracks.discard(d.id) else runCatching { trips.attachToActive(d.id) }
             draft.value = null
             id?.let(onSaved)
         }
@@ -142,7 +148,7 @@ class RecordViewModel @Inject constructor(
 }
 
 @Composable
-fun RecordRoute(onBack: () -> Unit, onSaved: (logId: String) -> Unit, vm: RecordViewModel = hiltViewModel()) {
+fun RecordRoute(onBack: () -> Unit, onSaved: (logId: String) -> Unit, onTrips: () -> Unit = {}, vm: RecordViewModel = hiltViewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     fun granted() = ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
@@ -162,13 +168,13 @@ fun RecordRoute(onBack: () -> Unit, onSaved: (logId: String) -> Unit, vm: Record
     val c = Kinetic.colors
     Box(Modifier.fillMaxSize().background(c.base)) {
         AnimatedContent(s.active || s.phase == RecPhase.SAVING, transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "rec") { recording ->
-            if (recording) Recording(vm, onSaved) else Setup(vm, s, hasLocation, onBack, { ask.launch(perms) }, onSaved)
+            if (recording) Recording(vm, onSaved) else Setup(vm, s, hasLocation, onBack, { ask.launch(perms) }, onSaved, onTrips)
         }
     }
 }
 
 @Composable
-private fun Setup(vm: RecordViewModel, s: RecState, hasLocation: Boolean, onBack: () -> Unit, askPermission: () -> Unit, onSaved: (String) -> Unit) {
+private fun Setup(vm: RecordViewModel, s: RecState, hasLocation: Boolean, onBack: () -> Unit, askPermission: () -> Unit, onSaved: (String) -> Unit, onTrips: () -> Unit) {
     val c = Kinetic.colors
     val draft by vm.draft.collectAsStateWithLifecycle()
     var waitedMs by remember { mutableLongStateOf(0L) }
@@ -208,8 +214,25 @@ private fun Setup(vm: RecordViewModel, s: RecState, hasLocation: Boolean, onBack
         Spacer(Modifier.height(Space.xl))
         Eyebrow("Activity")
         Spacer(Modifier.height(Space.s))
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.fillMaxWidth()) {
-            Sport.entries.forEach { sp -> SelectChip(sp.label, s.sport == sp, { vm.session.setSport(sp) }, Modifier.weight(1f), color = c.accent) }
+        // Two rows: on foot, then on wheels (a bicycle and a motorcycle are clearly different choices).
+        listOf(listOf(Sport.RUN, Sport.WALK, Sport.HIKE), listOf(Sport.RIDE, Sport.MOTO)).forEachIndexed { i, row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.fillMaxWidth().padding(top = if (i == 0) 0.dp else Space.s)) {
+                row.forEach { sp -> SelectChip(sp.label, s.sport == sp, { vm.session.setSport(sp) }, Modifier.weight(1f), color = c.accent) }
+            }
+        }
+        if (s.sport.motor) Text("Speed, lean, corners, climbs and stops. Not counted as exercise.", style = KineticType.micro, color = c.textFaint, modifier = Modifier.padding(top = Space.s))
+        if (s.sport == Sport.RIDE || s.sport == Sport.MOTO) {
+            val trip by vm.activeTrip.collectAsStateWithLifecycle()
+            Spacer(Modifier.height(Space.m))
+            dev.kinetic.designsystem.Card(Modifier.fillMaxWidth(), onClick = onTrips, label = "Road trips", padding = Space.m, tint = if (trip != null) c.accent else null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(trip?.let { "Joins road trip: ${it.name}" } ?: "Road trip", style = KineticType.bodyStrong, color = c.text)
+                        Text(if (trip != null) "This ride is added when you save it" else "Group rides across days into one map", style = KineticType.micro, color = c.textFaint)
+                    }
+                    Text("›", style = KineticType.headline, color = c.textDim)
+                }
+            }
         }
         Spacer(Modifier.height(Space.xxl))
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -282,6 +305,7 @@ private fun Recording(vm: RecordViewModel, onSaved: (String) -> Unit) {
             Text(Pace.clock(s.elapsedMs(now)), style = KineticType.figure, color = c.textDim)
         }
 
+        if (s.sport.motor) MotoLive(s, paused) else {
         // Hero: distance.
         Column(Modifier.fillMaxWidth().padding(top = Space.l), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(Pace.km(s.distanceM), style = KineticType.display, color = if (paused) c.textDim else c.text)
@@ -301,13 +325,14 @@ private fun Recording(vm: RecordViewModel, onSaved: (String) -> Unit) {
             val hr = heart?.takeIf { now - it.first < 10 * 60_000L }
             BigStat("Heart", hr?.second?.toInt()?.toString() ?: "–", hr?.let { "bpm · ${((now - it.first) / 60_000).coerceAtLeast(0)} min ago" } ?: "from your band", Modifier.weight(1f), c.heart)
         }
+        }
 
         Spacer(Modifier.height(Space.l))
         Card(Modifier.fillMaxWidth().weight(1f), padding = 0.dp) {
             RouteCanvas(route?.data, Modifier.fillMaxSize(), route?.marks.orEmpty(), animate = false, live = !paused, dim = paused, description = "Your route so far")
         }
         s.splits.lastOrNull()?.let { sp ->
-            Text("Km ${sp.index} in ${Pace.pace(sp.paceSecPerKm)}" + (sp.elevDeltaM?.let { "  ·  ${if (it >= 0) "+" else ""}${it.toInt()} m" } ?: ""), style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = Space.s))
+            Text("Km ${sp.index} " + (if (s.sport.usesPace) "in ${Pace.pace(sp.paceSecPerKm)}" else "at ${Pace.speed(sp.distanceM / (sp.movingMs / 1000.0).coerceAtLeast(1.0))} km/h") + (sp.elevDeltaM?.let { "  ·  ${if (it >= 0) "+" else ""}${it.toInt()} m" } ?: ""), style = KineticType.label, color = c.textDim, modifier = Modifier.padding(top = Space.s))
         }
 
         Spacer(Modifier.height(Space.l))
@@ -320,6 +345,28 @@ private fun Recording(vm: RecordViewModel, onSaved: (String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** A motorcycle's live view: speed is the hero; distance, top speed, altitude and climb underneath. */
+@Composable
+private fun MotoLive(s: RecState, paused: Boolean) {
+    val c = Kinetic.colors
+    Column(Modifier.fillMaxWidth().padding(top = Space.l), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(s.speedMps?.let { "%.0f".format(it * 3.6) } ?: "0", style = KineticType.display, color = if (paused) c.textDim else c.text)
+        Text("km/h", style = KineticType.eyebrow, color = c.textFaint)
+    }
+    Spacer(Modifier.height(Space.l))
+    Row(Modifier.fillMaxWidth()) {
+        BigStat("Distance", Pace.km(s.distanceM), "km", Modifier.weight(1f))
+        BigStat("Top", Pace.speed(s.topSpeedMps).substringBefore('.'), "km/h", Modifier.weight(1f), c.accent)
+        BigStat("Average", Pace.speed(s.avgSpeedMps), "km/h moving", Modifier.weight(1f))
+    }
+    Spacer(Modifier.height(Space.m))
+    Row(Modifier.fillMaxWidth()) {
+        BigStat("Riding", Pace.clock(s.movingMs), "moving time", Modifier.weight(1f))
+        BigStat("Altitude", s.altitudeM?.let { "%,d".format(it.toInt()) } ?: "–", "m above sea", Modifier.weight(1f))
+        BigStat("Climb", s.gainM.toInt().toString(), "m up", Modifier.weight(1f))
     }
 }
 

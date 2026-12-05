@@ -4,6 +4,33 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-06
+### Added
+- **Motorcycle** in Record: big live speed, top and average speed, altitude and climb, a 4-second speed window and
+  1 to 500 km efforts. Not counted as exercise (no calories). "Ride" is now labelled "Cycle".
+- **Change a recording's sport** from its page ("Recorded as"). Speeds, efforts, records and the title follow.
+- **Rider stats** for cycle and motorcycle rides: top and moving speed, stops, longest non-stop stretch, estimated
+  lean angle (left and right, from speed and turn rate, shown as an estimate), corners, twistiness, highest and
+  lowest point, steepest climb, descent, and time in speed bands.
+- **Road trips**: group rides across days. Start a trip and every ride you record joins it, or add older rides
+  from their page. A trip shows one map with a colour per day, totals and records (top speed and on which day,
+  longest day, farthest from the start, total climb, highest point), a whole-trip elevation profile, time at speed,
+  and each day with its rides. Deleting a trip never deletes a ride.
+- **Share**: a Story, Post or transparent Sticker image of a ride or a whole trip, a text summary for WhatsApp, and
+  GPX export. The first and last 300 m are hidden by default so a card doesn't show where you live or stayed.
+- **Badminton and other court sports**: games and breaks found from heart rate, playing share, intensity per
+  game, recovery in the first minute of each break, late-vs-early drift, peak fade, and what to work on. Shots and
+  footwork aren't visible to a wrist band, and the page says so.
+### Fixed
+- **Pull to sync** no longer says it can't reach Google Health while another sync is running: it waits for it (up
+  to 45 s), and only says so when every type actually failed.
+- **Live heart rate stalls**: each live pass now reaches back to the newest stored reading (up to 6 h), so readings
+  the watch uploads late are no longer skipped.
+- **Opening the app** fetches fresh readings first and starts the slow full sync only when the last one is over 30
+  minutes old (it used to run on every open and hold the sync lock for minutes).
+- **Battery and an ANR on Today**: pulsing dots and the live route redrew the whole screen every frame. They now
+  animate only while active and only in the draw step.
+
 ## [0.12.1] - 2026-12-03
 ### Changed
 - **Faster database open**: about 1.7 s → about 0.1 s. The encrypted database now uses its 256-bit random key

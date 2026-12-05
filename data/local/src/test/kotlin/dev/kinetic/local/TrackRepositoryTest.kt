@@ -65,4 +65,42 @@ class TrackRepositoryTest {
         logs.delete(logId)
         assertTrue(repo.summaries.first().isEmpty())
     }
+
+    @Test fun tripsCollectRidesAcrossDaysAndChangingSportRecomputes() = runTest {
+        val holder = DatabaseHolder.forTest(db, ApplicationProvider.getApplicationContext())
+        val logs = LogRepository(holder)
+        val tracks = TrackRepository(holder, logs)
+        val trips = TripRepository(holder)
+        val day = 86_400_000L; val t0 = 1_700_000_000_000L
+
+        val tripId = trips.create("Spiti", activate = true)
+        val a = tracks.finish("r1", Sport.RIDE, false, points(900, 12.0, t0), null, null, null)
+        assertEquals("Spiti", trips.attachToActive("r1"))
+        tracks.finish("r2", Sport.RIDE, false, points(900, 12.0, t0 + day), null, null, null)
+        trips.attachToActive("r2")
+        trips.setActive(null)
+        tracks.finish("r3", Sport.RIDE, false, points(300, 12.0, t0 + 2 * day), null, null, null)
+        assertNull(trips.attachToActive("r3"))
+
+        val sum = trips.trips.first().single()
+        assertEquals(2, sum.legs)
+        assertEquals(false, sum.active)
+        val view = trips.trip(tripId).first()!!
+        assertEquals(2, view.analysis.days.size)
+        assertEquals(listOf(1, 2), view.analysis.days.map { it.index })
+        assertTrue(view.analysis.distanceM > 20_000)
+
+        // Recorded as a bike ride, it was a motorcycle: the log and track follow.
+        tracks.changeSport(a, Sport.MOTO)
+        assertEquals("MOTORCYCLE", db.dao().trackForLog(a)!!.sport)
+        assertEquals("MOTORCYCLE", db.dao().log(a)!!.type)
+        assertTrue(db.dao().log(a)!!.title!!.endsWith("Motorcycle ride"))
+
+        // Removing a ride from a trip, or deleting the trip, never deletes the ride.
+        trips.remove(tripId, "r2")
+        assertEquals(1, trips.trips.first().single().legs)
+        trips.delete(tripId)
+        assertTrue(trips.trips.first().isEmpty())
+        assertEquals(3, tracks.summaries.first().size)
+    }
 }

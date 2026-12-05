@@ -57,8 +57,13 @@ class MainActivity : ComponentActivity() {
         // Live pulse: while Kinetic is on screen, heart rate, steps and energy refresh every minute.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                delay(20_000) // the full "open" sync goes first
-                while (true) { runCatching { runner.live("foreground") }; delay(60_000) }
+                // Fresh readings first, within seconds of opening. The full sync (sleep, daily vitals, backfill) follows
+                // only when the last one is over 30 min old: it used to start on every open and hold the sync lock for
+                // minutes, so the live pulse and pull to refresh were refused meanwhile.
+                runCatching { runner.live("open") }
+                val last = runner.lastFullSyncMs()
+                if (last == null || System.currentTimeMillis() - last > 30 * 60_000L) SyncScheduler.syncNow(this@MainActivity, "open")
+                while (true) { delay(60_000); runCatching { runner.live("foreground") } }
             }
         }
         pendingRoute.value = safeRoute(intent?.getStringExtra(EXTRA_ROUTE))
@@ -68,10 +73,5 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         safeRoute(intent.getStringExtra(EXTRA_ROUTE))?.let { pendingRoute.value = it }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        SyncScheduler.syncNow(this, "open")
     }
 }

@@ -56,6 +56,25 @@ class TrackRepository(private val holder: DatabaseHolder, private val logs: LogR
         logId
     }
 
+    /**
+     * Changes what a saved recording was (e.g. a motorcycle ride recorded as a bike ride). Distance, moving time and
+     * best efforts are recomputed with the new sport's rules; an automatic title follows the new sport.
+     */
+    suspend fun changeSport(logId: String, sport: Sport) = withContext(Dispatchers.IO) {
+        val dao = d()
+        val t = dao.trackForLog(logId) ?: return@withContext
+        if (t.sport == sport.type) return@withContext
+        val a = Track.analyze(TrackCodec.decode(t.points), sport, t.baro)
+        dao.upsertTrack(t.copy(sport = sport.type, distanceM = a.distanceM, movingMs = a.movingMs, gainM = a.gainM,
+            efforts = a.efforts.joinToString(";") { "${it.label}=${it.movingMs}" }.ifEmpty { null }, updatedMs = clock()))
+        val log = dao.log(logId) ?: return@withContext
+        val hour = Instant.ofEpochMilli(t.startMs).atZone(ZoneId.systemDefault()).hour
+        val old = Sport.of(t.sport)
+        // Titles Kinetic made itself ("Evening Ride", and the old "Evening Ride" label too) follow the sport; yours stay.
+        val auto = old != null && log.title in setOf(Track.title(old, hour), "${Track.title(old, hour).substringBefore(' ')} ${old.label}")
+        logs.save(logId, LogKind.ACTIVITY, sport.type, if (auto) Track.title(sport, hour) else log.title, log.startMs, log.endMs, log.rpe, log.notes)
+    }
+
     fun forLog(logId: String): Flow<SavedTrack?> = dao.flatMapLatest { it.observeTrackForLog(logId) }.map { e ->
         e?.let { t -> Sport.of(t.sport)?.let { sp -> SavedTrack(t.id, logId, Track.analyze(TrackCodec.decode(t.points), sp, t.baro), t.baro) } }
     }.flowOn(Dispatchers.Default)

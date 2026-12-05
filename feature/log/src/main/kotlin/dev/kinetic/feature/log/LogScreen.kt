@@ -63,6 +63,7 @@ data class LogNav(
     val openActivity: (key: String) -> Unit,
     val live: () -> Unit = {},
     val record: () -> Unit = {},
+    val trips: () -> Unit = {},
 )
 
 @Composable
@@ -100,7 +101,10 @@ private fun LogScreen(u: LogUi, nav: LogNav, vm: LogViewModel) {
                 WaterTile(Modifier.weight(1f), vm::water)
             }
             Spacer(Modifier.height(Space.s))
-            QuickTile("Live heart rate", "Stream from your band, with zones", c.heart, Modifier.fillMaxWidth().reveal(2), KIcons.Heart) { nav.live() }
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s), modifier = Modifier.reveal(2)) {
+                QuickTile("Live heart rate", "Stream from your band", c.heart, Modifier.weight(1f), KIcons.Heart) { nav.live() }
+                QuickTile("Road trips", "Rides across days", c.accent, Modifier.weight(1f), KIcons.Explore) { nav.trips() }
+            }
 
             // Tags
             SectionLabel("Today's tags", Modifier.reveal(3), trailing = "Explore compares days with and without them")

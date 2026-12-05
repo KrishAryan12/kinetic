@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,8 +67,8 @@ fun HeartNowCard(u: TodayUi.Ready, onLive: () -> Unit, modifier: Modifier = Modi
     val fresh = age != null && age < 2 * 3_600_000L
     val bpm = last?.second?.roundToInt()
     val since = u.nowMs - 3 * 3_600_000L
-    val recent = u.hr.filter { it.first >= since }
-    val today = u.hr.map { it.second }
+    val recent = remember(u.hr, u.nowMs) { u.hr.filter { it.first >= since } }
+    val range = remember(u.hr) { u.hr.takeIf { it.isNotEmpty() }?.let { l -> l.minOf { it.second } to l.maxOf { it.second } } }
     Card(modifier.fillMaxWidth(), onClick = onLive, label = "Open live heart rate") {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -84,7 +85,7 @@ fun HeartNowCard(u: TodayUi.Ready, onLive: () -> Unit, modifier: Modifier = Modi
                 }
                 Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
-                    if (today.isNotEmpty()) Text("${today.min().roundToInt()}–${today.max().roundToInt()} today", style = KineticType.micro, color = c.textDim)
+                    if (range != null) Text("${range.first.roundToInt()}–${range.second.roundToInt()} today", style = KineticType.micro, color = c.textDim)
                     u.rhrBase?.let { Text("resting ${it.roundToInt()}", style = KineticType.micro, color = c.textFaint) }
                 }
             }
@@ -102,10 +103,11 @@ fun HeartNowCard(u: TodayUi.Ready, onLive: () -> Unit, modifier: Modifier = Modi
 private fun Pulse(active: Boolean) {
     val c = Kinetic.colors
     val reduced = Kinetic.reducedMotion
-    val t = rememberInfiniteTransition(label = "pulse")
-    val k by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "k")
     Box(Modifier.size(14.dp), contentAlignment = Alignment.Center) {
-        if (active && !reduced) Box(Modifier.size(14.dp).graphicsLayer { scaleX = 0.4f + k * 0.9f; scaleY = scaleX; alpha = (1 - k) * 0.5f }.clip(Radius.pill).background(c.heart))
+        if (active && !reduced) {
+            val k = rememberInfiniteTransition(label = "pulse").animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Restart), label = "k")
+            Box(Modifier.size(14.dp).graphicsLayer { scaleX = 0.4f + k.value * 0.9f; scaleY = scaleX; alpha = (1 - k.value) * 0.5f }.clip(Radius.pill).background(c.heart))
+        }
         Box(Modifier.size(6.dp).clip(Radius.pill).background(if (active) c.heart else c.textFaint))
     }
 }

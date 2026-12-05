@@ -25,6 +25,7 @@ class InMemoryStore : SyncStore {
     override suspend fun upsertDaily(records: List<DailyRecord>) {
         records.forEach { daily["${it.type}|${it.date}|${it.source.key}"] = it }
     }
+    override suspend fun latestSampleMs(type: HealthType, sinceMs: Long): Long? = samples.values.filter { it.type == type && it.startMs >= sinceMs }.maxOfOrNull { it.startMs }
     override suspend fun liveSessionNames(type: HealthType, fromMs: Long, toMs: Long) =
         sessions.values.filter { it.type == type && it.remoteName !in deleted && SyncEngine.keyTime(it) in fromMs until toMs }
             .map { it.remoteName }.toSet()

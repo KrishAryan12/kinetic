@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the app-private meal photo folder is shared, and only with the camera app for one capture. -->
+<!-- Shared only for one action each: the meal photo folder with the camera app for one capture, and the share
+     folder (cards, GPX) with the app you pick in the share sheet. Nothing else in Kinetic's storage is reachable. -->
 <paths>
     <files-path name="meals" path="meals/" />
+    <cache-path name="share" path="share/" />
 </paths>

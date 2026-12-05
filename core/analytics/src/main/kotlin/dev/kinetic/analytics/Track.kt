@@ -23,17 +23,28 @@ enum class Sport(
     val maxMps: Double,
     /** Typical speed: the Kalman filter's process noise. */
     val typicalMps: Double,
+    /** What a recording is called in a title: "Morning Ride", "Evening Motorcycle ride". */
+    val noun: String,
 ) {
-    RUN("RUNNING", "Run", "Running", true, 1.0, 12.5, 3.2),
-    WALK("WALKING", "Walk", "Walking", true, 0.45, 4.5, 1.4),
-    HIKE("HIKING", "Hike", "Hiking", true, 0.3, 4.5, 1.2),
-    RIDE("BIKING", "Ride", "Riding", false, 1.8, 30.0, 7.0);
+    RUN("RUNNING", "Run", "Running", true, 1.0, 12.5, 3.2, "Run"),
+    WALK("WALKING", "Walk", "Walking", true, 0.45, 4.5, 1.4, "Walk"),
+    HIKE("HIKING", "Hike", "Hiking", true, 0.3, 4.5, 1.2, "Hike"),
+    RIDE("BIKING", "Cycle", "Cycling", false, 1.8, 30.0, 7.0, "Ride"),
+    /** Not exercise: no calories, no heart-rate zones, no training load. Speeds up to 250 km/h. */
+    MOTO("MOTORCYCLE", "Motorcycle", "Riding", false, 2.5, 75.0, 16.0, "Motorcycle ride");
 
     /** Minimum step between counted points (metres). */
-    val stepM: Double get() = if (this == RIDE) 15.0 else 8.0
+    val stepM: Double get() = when (this) { MOTO -> 20.0; RIDE -> 15.0; else -> 8.0 }
+
+    /** Half-width of the window speed is averaged over (ms). Shorter for a motorcycle so top speed isn't flattened. */
+    val speedWindowMs: Long get() = if (this == MOTO) 4_000 else 10_000
+
+    /** A motorised ride: not exercise. */
+    val motor: Boolean get() = this == MOTO
 
     /** Distances for best efforts (metres). */
     val efforts: List<Pair<Double, String>> get() = when (this) {
+        MOTO -> listOf(1_000.0 to "1 km", 10_000.0 to "10 km", 50_000.0 to "50 km", 100_000.0 to "100 km", 200_000.0 to "200 km", 500_000.0 to "500 km")
         RIDE -> listOf(5_000.0 to "5 km", 10_000.0 to "10 km", 20_000.0 to "20 km", 40_000.0 to "40 km", 50_000.0 to "50 km", 100_000.0 to "100 km")
         else -> listOf(400.0 to "400 m", 1_000.0 to "1 km", 1_609.344 to "1 mile", 5_000.0 to "5 km", 10_000.0 to "10 km", 21_097.5 to "Half marathon", 42_195.0 to "Marathon")
     }
@@ -215,10 +226,11 @@ class TrackBuilder(val sport: Sport, val baro: Boolean) {
     fun currentSpeed(): Double? {
         if (!stats.moving || points.size < 2) return null
         val end = points.last()
+        val window = if (sport.motor) 5_000 else 20_000
         var i = points.size - 1
-        while (i > 0 && end.t - points[i - 1].t <= 20_000 && !points[i].brk) i--
+        while (i > 0 && end.t - points[i - 1].t <= window && !points[i].brk) i--
         val dt = end.t - points[i].t
-        if (dt < 4_000) return null
+        if (dt < (if (sport.motor) 2_000 else 4_000)) return null
         return stats.cumDist.last().minus(stats.cumDist[i]) / (dt / 1000.0)
     }
 
@@ -256,11 +268,12 @@ object Track {
         val speed = DoubleArray(n)
         var lo = 0; var hi = 0
         for (i in 0 until n) {
-            while (points[i].t - points[lo].t > 10_000) lo++
+            val w = sport.speedWindowMs
+            while (points[i].t - points[lo].t > w) lo++
             if (hi < i) hi = i
-            while (hi + 1 < n && points[hi + 1].t - points[i].t <= 10_000) hi++
+            while (hi + 1 < n && points[hi + 1].t - points[i].t <= w) hi++
             val dt = (points[hi].t - points[lo].t) / 1000.0
-            speed[i] = if (dt >= 4) (cum[hi] - cum[lo]) / dt else 0.0
+            speed[i] = if (dt >= minOf(4.0, w / 1000.0)) (cum[hi] - cum[lo]) / dt else 0.0
         }
         val splits = st.splits.toMutableList()
         if (n > 0) st.tail(points.last().t)?.let { splits += it }
@@ -295,7 +308,7 @@ object Track {
     /** A default title from the time of day: "Morning Run", "Evening Ride". */
     fun title(sport: Sport, hour: Int): String {
         val part = when (hour) { in 5..11 -> "Morning"; in 12..16 -> "Afternoon"; in 17..20 -> "Evening"; else -> "Night" }
-        return "$part ${sport.label}"
+        return "$part ${sport.noun}"
     }
 }
 

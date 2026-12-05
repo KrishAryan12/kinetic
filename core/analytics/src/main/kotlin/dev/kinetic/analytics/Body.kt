@@ -106,6 +106,7 @@ object Body {
         val vo2 = when (sport) {
             Sport.RUN -> 3.5 + 0.2 * mMin + 0.9 * mMin * g
             Sport.WALK, Sport.HIKE -> 3.5 + 0.1 * mMin + 1.8 * mMin * g + if (sport == Sport.HIKE) 1.0 else 0.0
+            Sport.MOTO -> return null
             Sport.RIDE -> {
                 val kmh = speedMps * 3.6
                 val met = when { kmh < 16 -> 4.0; kmh < 19 -> 6.8; kmh < 22 -> 8.0; kmh < 25 -> 10.0; kmh < 30 -> 12.0; else -> 15.8 }

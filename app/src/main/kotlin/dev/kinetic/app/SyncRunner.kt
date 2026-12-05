@@ -53,16 +53,48 @@ class SyncRunner @Inject constructor(
         if (!lock.tryLock()) { Log.i(TAG, "live:$trigger skipped, full sync running"); return false }
         _busy.value = trigger
         try {
-            return withTimeoutOrNull(LIVE_BUDGET_MS) { liveLocked(trigger) } ?: false.also { Log.w(TAG, "live:$trigger timed out") }
+            return withTimeoutOrNull(LIVE_BUDGET_MS) { liveLocked(trigger).ok } ?: false.also { Log.w(TAG, "live:$trigger timed out") }
         } finally { _busy.value = null; lock.unlock() }
     }
 
-    private suspend fun liveLocked(trigger: String): Boolean {
+    /** What a pull to refresh got. */
+    sealed interface Pull {
+        data class Done(val records: Int, val failedTypes: Int, val error: String?) : Pull
+        data object SignIn : Pull
+        data object StillBusy : Pull
+        data object TimedOut : Pull
+    }
+
+    /**
+     * Pull to refresh. Unlike [live], it waits for a pass already running (the minute pulse, or a full sync, which
+     * is time-boxed) and then fetches, instead of giving up: pulling while anything else synced used to say
+     * "Couldn't reach Google Health" though nothing was wrong.
+     */
+    suspend fun pull(): Pull {
+        val got = withTimeoutOrNull(PULL_WAIT_MS) { lock.lock(); true } ?: return Pull.StillBusy
+        check(got)
+        _busy.value = "pull"
+        try {
+            val o = withTimeoutOrNull(LIVE_BUDGET_MS) { liveLocked("pull") } ?: return Pull.TimedOut
+            if (o.consent || o.authRequired) return Pull.SignIn
+            lastLiveRecords = o.records
+            return Pull.Done(o.records, o.failed, o.error)
+        } finally { _busy.value = null; lock.unlock() }
+    }
+
+    /** When the last full (not live) sync finished. */
+    suspend fun lastFullSyncMs(): Long? = runCatching { holder.get(settings.isFake()).dao().lastFullSync() }.getOrNull()
+
+    private data class LiveOutcome(val records: Int, val failed: Int, val error: String?, val authRequired: Boolean, val consent: Boolean) {
+        val ok get() = !authRequired && !consent
+    }
+
+    private suspend fun liveLocked(trigger: String): LiveOutcome {
         val t0 = System.currentTimeMillis()
         val fake = settings.isFake()
         // A fresh process starts Unknown and signs in silently on the first token; only a pending consent stops us.
         Log.i(TAG, "live:$trigger start")
-        if (!fake && auth.state.value is dev.kinetic.health.AuthState.NeedsConsent) { Log.i(TAG, "live:$trigger skipped, consent needed"); return false }
+        if (!fake && auth.state.value is dev.kinetic.health.AuthState.NeedsConsent) { Log.i(TAG, "live:$trigger skipped, consent needed"); return LiveOutcome(0, 0, null, false, true) }
         // In the background Android may stop this job mid-fetch and freeze the process. Repaint the widget from what's
         // already stored first, so it never shows older data than the database has.
         val db = holder.get(fake) // first: every repository flow waits for an open database
@@ -80,8 +112,8 @@ class SyncRunner @Inject constructor(
         db.dao().pruneLiveRuns(System.currentTimeMillis() - 86_400_000L)
         val t1 = System.currentTimeMillis()
         runCatching { widget.refresh() }
-        Log.i(TAG, "live:$trigger $records records, fetch ${t1 - t0} ms, widget ${System.currentTimeMillis() - t1} ms")
-        return !rep.authRequired
+        Log.i(TAG, "live:$trigger $records records, fetch ${t1 - t0} ms, widget ${System.currentTimeMillis() - t1} ms" + if (rep.errors.isNotEmpty()) ", errors: ${rep.errors.joinToString { "${it.type}: ${it.error}" }}" else "")
+        return LiveOutcome(records, rep.errors.size, rep.errors.firstOrNull()?.error, rep.authRequired, false)
     }
 
     suspend fun run(trigger: String, backfillChunks: Int = 3): Boolean = lock.withLock {
@@ -124,6 +156,8 @@ class SyncRunner @Inject constructor(
         const val TAG = "Kinetic"
         const val LIVE_OVERLAP_MS = 90 * 60_000L
         const val LIVE_BUDGET_MS = 90_000L
+        /** How long a pull waits for a running pass before saying so. */
+        const val PULL_WAIT_MS = 45_000L
         const val FULL_BUDGET_MS = 7 * 60_000L
         /** Background runs are expedited jobs, which Android stops after a few minutes; stop cleanly before that. */
         const val BACKGROUND_BUDGET_MS = 150_000L

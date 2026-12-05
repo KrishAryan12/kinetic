@@ -88,9 +88,11 @@ class TodayData @Inject constructor(
         val stepDays = if (light) 2 else days
         val hrFrom = if (light) maxOf(start, System.currentTimeMillis() - 3 * 3_600_000L) else start
         val t0 = System.currentTimeMillis()
-        fun <T> Flow<T>.timed(name: String): Flow<T> = if (!light) this else {
+        // First-value timing per source, so a slow cold start shows which query is the cause.
+        val tag = if (light) "widget build" else "today build"
+        fun <T> Flow<T>.timed(name: String): Flow<T> {
             var first = true
-            onEach { if (first) { first = false; android.util.Log.i("Kinetic", "widget build: $name ${System.currentTimeMillis() - t0} ms") } }
+            return onEach { if (first) { first = false; android.util.Log.i("Kinetic", "$tag: $name ${System.currentTimeMillis() - t0} ms") } }
         }
         val vitals: Flow<Map<String, List<DayValue>>> = combine(Metrics.vitals.map { d -> repo.daily(d.type!!, days, date).timed(d.key).map { d.key to it } }) { it.toMap() }
         val series = combine(vitals, repo.sleepMinutes(days, date).timed("sleepMinutes"), repo.dailySum(HealthType.STEPS, stepDays, date).timed("steps")) { v, s, st -> v + ("sleep" to s) + ("steps" to st) }

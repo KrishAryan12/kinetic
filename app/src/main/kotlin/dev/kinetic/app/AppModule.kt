@@ -24,6 +24,7 @@ object AppModule {
     @Provides @Singleton fun repo(h: DatabaseHolder, settings: dev.kinetic.local.Settings) = dev.kinetic.local.HealthRepository(h, settings.profile)
     @Provides @Singleton fun logs(h: DatabaseHolder) = dev.kinetic.local.LogRepository(h)
     @Provides @Singleton fun tracks(h: DatabaseHolder, logs: dev.kinetic.local.LogRepository) = dev.kinetic.local.TrackRepository(h, logs)
+    @Provides @Singleton fun trips(h: DatabaseHolder) = dev.kinetic.local.TripRepository(h)
     @Provides @Singleton fun ble(@ApplicationContext c: Context) = dev.kinetic.ble.HeartRateBle(c)
     @Provides @Singleton fun experiments(h: DatabaseHolder, r: dev.kinetic.local.HealthRepository, e: dev.kinetic.local.ExploreRepository) = dev.kinetic.local.ExperimentRepository(h, r, e)
     @Provides @Singleton fun food(@ApplicationContext c: Context, h: DatabaseHolder, logs: dev.kinetic.local.LogRepository) =

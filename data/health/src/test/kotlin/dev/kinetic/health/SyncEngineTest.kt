@@ -37,6 +37,19 @@ class SyncEngineTest {
         assertEquals(now, store.states[HealthType.HEART_RATE]!!.syncedUntilMs)
     }
 
+    @Test fun livePassCatchesALateWatchUpload() = runTest {
+        val store = InMemoryStore()
+        val h = 3_600_000L
+        // The watch had uploaded only up to 3 h ago when the last sync ran.
+        engine(FakeHealthSource(zone, clock = { now - 3 * h }), store).run(listOf(HealthType.HEART_RATE), backfillChunks = 0)
+        assertTrue(store.samplesOf(HealthType.HEART_RATE).none { it.startMs > now - 3 * h })
+        // Then the backlog arrives. A live pass (90-min overlap) must still fetch the hours between.
+        engine(FakeHealthSource(zone, clock = { now }), store) { now + 60_000 }
+            .run(listOf(HealthType.HEART_RATE), backfillChunks = 0, sampleOverlapMs = 90 * 60_000L)
+        val gap = store.samplesOf(HealthType.HEART_RATE).filter { it.startMs in (now - 3 * h) until (now - 2 * h) }
+        assertTrue("late readings fetched", gap.isNotEmpty())
+    }
+
     @Test fun rerunIsIdempotent() = runTest {
         val store = InMemoryStore()
         val fake = FakeHealthSource(zone, clock = { now })

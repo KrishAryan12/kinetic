@@ -93,3 +93,10 @@
 | 2026-12-03 | Pull to sync runs the fast pass in the foreground and queues a full sync | Fast feedback; slower types (sleep, daily vitals) still arrive |
 | 2026-12-03 | SQLCipher raw key (`x'…'`) instead of PBKDF2 on the passphrase; one-time copy-verify-swap migration | The passphrase is already 256 random bits, so PBKDF2 added 1.7 s per cold open and no strength. Copying (not `PRAGMA rekey`) never touches the original until the copy is verified |
 | 2026-12-03 | Lost Keystore key sets the database aside instead of deleting it | A transient Keystore error must never cost manual logs |
+| 2026-12-06 | Motorcycle is a recording sport but not exercise (no kcal, not in training load) | Riding a motorcycle isn't the effort that load and energy models assume |
+| 2026-12-06 | Lean angle is estimated as atan(v·ω/g) from GPS, median-filtered, shown as "est." | No IMU on the bike; the physics is right for steady corners and the label stays honest |
+| 2026-12-06 | Road trips are a grouping table (trip, trip_leg); deleting a trip never deletes rides | Rides stay the source of truth; trips can be rearranged freely |
+| 2026-12-06 | Share cards hide the first and last 300 m by default | A shared route shouldn't reveal home or where you stayed |
+| 2026-12-06 | Live sync reaches back to the newest stored sample (max 6 h) | Watches upload in bursts; a fixed 90-min overlap skipped late uploads, which looked like a stalled heart rate |
+| 2026-12-06 | Opening the app runs a live pass first; full sync only if the last is > 30 min old | The full sync on every open held the lock for minutes and blocked live data and pull to refresh |
+| 2026-12-06 | Court sports analysed from heart rate only (games, breaks, recovery, fade) | That's what a wrist band can honestly see; no shot detection is claimed |

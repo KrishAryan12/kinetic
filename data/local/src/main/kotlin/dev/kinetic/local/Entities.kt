@@ -226,3 +226,26 @@ data class TrackSummary(
     val id: String, val logId: String?, val sport: String, val startMs: Long, val endMs: Long,
     val distanceM: Double, val movingMs: Long, val gainM: Double, val efforts: String?,
 )
+
+/** A road trip: rides on any number of days, shown together. [active] trips collect new rides as they are saved. */
+@Entity(tableName = "trip")
+data class TripEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val createdMs: Long,
+    val active: Boolean,
+    val note: String? = null,
+)
+
+/** One ride in a trip. Removing it from the trip never deletes the ride. */
+@Entity(tableName = "trip_leg", primaryKeys = ["tripId", "trackId"], indices = [Index(value = ["trackId"])])
+data class TripLegEntity(val tripId: String, val trackId: String, val addedMs: Long)
+
+/** A trip with its totals, for lists. */
+data class TripSummary(
+    val id: String, val name: String, val active: Boolean, val createdMs: Long,
+    val legs: Int, val distanceM: Double?, val movingMs: Long?, val gainM: Double?, val startMs: Long?, val endMs: Long?,
+)
+
+/** A log title, for labelling routes. */
+data class LogTitle(val id: String, val title: String?)

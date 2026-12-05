@@ -105,11 +105,18 @@ interface KineticDao {
     @Query("SELECT MAX(finishedMs) FROM sync_run")
     fun observeLastSync(): Flow<Long?>
 
+    @Query("SELECT MAX(finishedMs) FROM sync_run WHERE trigger NOT LIKE 'live:%'")
+    suspend fun lastFullSync(): Long?
+
+    @Query("SELECT MAX(startMs) FROM sample WHERE type = :type AND startMs >= :sinceMs")
+    suspend fun latestSampleMs(type: String, sinceMs: Long): Long?
+
     // ---- Phase 3: logs, session notes, tags ----
     @Query("SELECT * FROM session WHERE remoteName = :name") fun observeSession(name: String): Flow<SessionEntity?>
     // ---- Recorded routes ----
     @Upsert suspend fun upsertTrack(e: TrackEntity)
     @Query("SELECT * FROM track WHERE id = :id") suspend fun track(id: String): TrackEntity?
+    @Query("SELECT * FROM track WHERE logId = :logId AND state = 'DONE' LIMIT 1") suspend fun trackForLog(logId: String): TrackEntity?
     @Query("SELECT * FROM track WHERE state = 'RECORDING' ORDER BY startMs DESC LIMIT 1") suspend fun draftTrack(): TrackEntity?
     @Query("SELECT * FROM track WHERE logId = :logId AND state = 'DONE' LIMIT 1") fun observeTrackForLog(logId: String): Flow<TrackEntity?>
     @Query("SELECT t.id, t.logId, t.sport, t.startMs, t.endMs, t.distanceM, t.movingMs, t.gainM, t.efforts FROM track t JOIN log l ON l.id = t.logId WHERE t.state = 'DONE' AND l.deleted = 0 ORDER BY t.startMs DESC")
@@ -117,6 +124,30 @@ interface KineticDao {
     @Query("SELECT t.* FROM track t JOIN log l ON l.id = t.logId WHERE t.state = 'DONE' AND l.deleted = 0 AND t.startMs < :toMs AND t.endMs > :fromMs ORDER BY t.startMs")
     fun observeTracksBetween(fromMs: Long, toMs: Long): Flow<List<TrackEntity>>
     @Query("DELETE FROM track WHERE id = :id") suspend fun deleteTrack(id: String)
+
+    // ---- Road trips ----
+    @Upsert suspend fun upsertTrip(e: TripEntity)
+    @Query("SELECT * FROM trip WHERE id = :id") suspend fun trip(id: String): TripEntity?
+    @Query("SELECT * FROM trip WHERE id = :id") fun observeTrip(id: String): Flow<TripEntity?>
+    @Query("SELECT * FROM trip WHERE active = 1 LIMIT 1") fun observeActiveTrip(): Flow<TripEntity?>
+    @Query("SELECT * FROM trip WHERE active = 1 LIMIT 1") suspend fun activeTrip(): TripEntity?
+    @Query("UPDATE trip SET active = CASE WHEN id = :id THEN 1 ELSE 0 END") suspend fun setActiveTrip(id: String?)
+    @Query("DELETE FROM trip WHERE id = :id") suspend fun deleteTrip(id: String)
+    @Query("DELETE FROM trip_leg WHERE tripId = :id") suspend fun deleteTripLegs(id: String)
+    @Upsert suspend fun upsertLeg(e: TripLegEntity)
+    @Query("DELETE FROM trip_leg WHERE tripId = :tripId AND trackId = :trackId") suspend fun deleteLeg(tripId: String, trackId: String)
+    @Query("SELECT tripId FROM trip_leg WHERE trackId = :trackId") fun observeTripsOfTrack(trackId: String): Flow<List<String>>
+    @Query("""SELECT p.id, p.name, p.active, p.createdMs, COUNT(t.id) AS legs, SUM(t.distanceM) AS distanceM, SUM(t.movingMs) AS movingMs,
+        SUM(t.gainM) AS gainM, MIN(t.startMs) AS startMs, MAX(t.endMs) AS endMs
+        FROM trip p LEFT JOIN trip_leg l ON l.tripId = p.id
+        LEFT JOIN track t ON t.id = l.trackId AND t.state = 'DONE' AND t.logId IN (SELECT id FROM log WHERE deleted = 0)
+        GROUP BY p.id ORDER BY p.active DESC, COALESCE(MAX(t.endMs), p.createdMs) DESC""")
+    fun observeTripSummaries(): Flow<List<TripSummary>>
+    @Query("""SELECT t.* FROM track t JOIN trip_leg l ON l.trackId = t.id JOIN log g ON g.id = t.logId
+        WHERE l.tripId = :tripId AND t.state = 'DONE' AND g.deleted = 0 ORDER BY t.startMs""")
+    fun observeTripTracks(tripId: String): Flow<List<TrackEntity>>
+    @Query("SELECT g.id AS id, g.title AS title FROM log g JOIN track t ON t.logId = g.id JOIN trip_leg l ON l.trackId = t.id WHERE l.tripId = :tripId")
+    fun observeTripTitles(tripId: String): Flow<List<LogTitle>>
 
     @Upsert suspend fun upsertLog(e: LogEntity)
     @Query("SELECT * FROM log WHERE id = :id") suspend fun log(id: String): LogEntity?
