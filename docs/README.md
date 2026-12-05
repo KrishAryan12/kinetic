@@ -6,7 +6,7 @@
 | [DECISIONS.md](DECISIONS.md) | A dated log of design and engineering decisions, with the reason for each |
 | [DESIGN.md](DESIGN.md) | The Noir visual language: tokens, type, components, motion |
 | [ASSUMPTIONS.md](ASSUMPTIONS.md) | What Kinetic assumes about the API, the band and the phone, and how each was checked |
-| [PLAN.md](PLAN.md) | The original architecture plan and its blocking findings |
+| [map/](map/CONTEXT.md) | What else to change when you change something: database, metrics, sync, routes, releases |
 
 ## History
 
@@ -15,6 +15,7 @@ Kinetic was built in phases. Each phase has a write-up of what shipped and what 
 | Phase | Document | What it added |
 |---|---|---|
 | — | [PROMPT.md](history/PROMPT.md) | The original brief |
+| — | [PLAN.md](history/PLAN.md) | The original architecture plan and its blocking findings |
 | 0 | [PHASE0.md](history/PHASE0.md) | API probe ([`tools/api-probe`](../tools/api-probe)) |
 | 1 | [PHASE1.md](history/PHASE1.md) | Data layer and Data health |
 | 2 | [PHASE2.md](history/PHASE2.md) | Design system, Today, Timeline, metric detail and sleep |

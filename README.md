@@ -200,7 +200,7 @@ Requirements: **JDK 21** and the Android SDK with platform 37.2.
 ./gradlew :app:assembleRelease          # release (signed with the debug key; see DECISIONS)
 ```
 
-To sync real data you need your own Google Cloud OAuth client for the Google Health API; [docs/PLAN.md](docs/PLAN.md) explains
+To sync real data you need your own Google Cloud OAuth client for the Google Health API; [docs/history/PLAN.md](docs/history/PLAN.md) explains
 how to set it up. Without one, the app runs on a built-in **fake data source**, so every screen works out of the box.
 
 > On Windows, if your account path contains a space or an apostrophe, Robolectric tests need a sandbox home. Pass
