@@ -17,6 +17,7 @@
     <string name="sc_live">Live heart rate</string>
     <string name="tile_live">Live HR</string>
     <string name="sc_record">Record</string>
+    <string name="channel_heart">Heart rate alerts</string>
     <string name="channel_record">Recording</string>
     <string name="channel_record_desc">Shows while an activity is being recorded</string>
 </resources>

@@ -91,6 +91,7 @@ data class TodayNav(
     val profile: () -> Unit = {},
     val record: () -> Unit = {},
     val day: () -> Unit = {},
+    val week: () -> Unit = {},
 )
 
 fun KineticColors.of(s: Signal): Color = when (s) {
@@ -238,6 +239,7 @@ fun TodayScreen(u: TodayUi.Ready, nav: TodayNav) {
 
             // Coach: what to do with today, and when to sleep tonight.
             CoachCard(u, nav.recovery, Modifier.padding(top = Space.s).reveal(3))
+            u.goals?.let { WeekGoalsCard(it, u.date, nav.week, Modifier.padding(top = Space.s).reveal(3)) }
             DayMotionCard(nav.day, Modifier.padding(top = Space.s).reveal(3))
             u.week?.let { WeekCard(it, nav.reports, Modifier.padding(top = Space.s).reveal(3)) }
 

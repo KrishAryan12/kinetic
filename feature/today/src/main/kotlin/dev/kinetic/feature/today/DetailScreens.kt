@@ -211,11 +211,20 @@ fun MetricRoute(onBack: () -> Unit, vm: MetricViewModel = hiltViewModel()) {
 }
 
 @Composable
-fun SleepRoute(onBack: () -> Unit, vm: SleepViewModel = hiltViewModel()) {
+fun SleepRoute(onBack: () -> Unit, onProfile: () -> Unit = {}, vm: SleepViewModel = hiltViewModel()) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val c = Kinetic.colors
     DetailScaffold("Sleep", onBack, c.sleep) {
         val u = ui ?: run { Text("Loading…", style = KineticType.label, color = c.textDim); return@DetailScaffold }
+        Card(Modifier.fillMaxWidth().padding(bottom = Space.m).reveal(0), onClick = onProfile, label = "Open your monthly sleep profile", padding = Space.m, tint = c.sleep) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Sleep profile", style = KineticType.bodyStrong, color = c.text)
+                    Text("Your last 30 days: chronotype, consistency, stages and what changed", style = KineticType.micro, color = c.textFaint)
+                }
+                Text("›", style = KineticType.headline, color = c.textDim)
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.reveal(1)) {
             RoundButton("‹", "Previous night", { vm.shift(-1) })
             Text("Night before " + u.wake.format(dayFmt), style = KineticType.bodyStrong, color = c.text, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))

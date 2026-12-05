@@ -30,6 +30,7 @@ class SyncRunner @Inject constructor(
     private val auth: AuthManager,
     private val http: OkHttpClient,
     private val widget: WidgetUpdater,
+    private val heart: HeartWatch,
 ) {
     /** One pass at a time: the minute pulse, the 15-minute worker and a manual sync never overlap. */
     private val lock = Mutex()
@@ -112,6 +113,7 @@ class SyncRunner @Inject constructor(
         db.dao().pruneLiveRuns(System.currentTimeMillis() - 86_400_000L)
         val t1 = System.currentTimeMillis()
         runCatching { widget.refresh() }
+        heart.check()
         Log.i(TAG, "live:$trigger $records records, fetch ${t1 - t0} ms, widget ${System.currentTimeMillis() - t1} ms" + if (rep.errors.isNotEmpty()) ", errors: ${rep.errors.joinToString { "${it.type}: ${it.error}" }}" else "")
         return LiveOutcome(records, rep.errors.size, rep.errors.firstOrNull()?.error, rep.authRequired, false)
     }
@@ -148,6 +150,7 @@ class SyncRunner @Inject constructor(
             )
         )
         runCatching { widget.refresh() }
+        heart.check()
         Log.i(TAG, "$trigger sync $records records in ${System.currentTimeMillis() - t0} ms")
         return !rep.authRequired
     }

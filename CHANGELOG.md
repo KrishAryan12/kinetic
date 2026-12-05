@@ -4,6 +4,21 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-06
+### Added
+- **Weekly goals with percentages** on Today: zone minutes (150 a week), exercise days (5), steps (your daily goal
+  × 7), nights of enough sleep, and today's active hours (9 of 9:00–17:59 with 250+ steps). One overall
+  percentage for the week, rings that lap past 100 %, whether you're on pace, and the one thing that closes the gap.
+- **Training plan** (Your week): a Monday-to-Sunday plan in zone minutes that adapts. The weekly target follows the
+  last two weeks (up 10 % when you hit it), missed minutes move into the days left, today is capped by recovery
+  (a hard day on a low-recovery morning moves later), and sessions name the sports you actually do.
+- **Sleep profile**: your last 30 days. Chronotype from the middle of your sleep, time asleep, nights of 7 h+,
+  usual bed and wake times, bedtime and wake consistency, deep and REM share, efficiency, awakenings, weekend
+  shift, naps and resting heart rate, each against a typical adult range and last month, plus what stands out.
+- **Heart rate alerts**: a notification when heart rate stays above 120 or below 40 bpm (adjustable) for 10 minutes
+  while you're not exercising, asleep or walking about. Checked on the phone after each sync. A notice, not a
+  diagnosis. Settings in Reports & your data.
+
 ## [0.13.0] - 2026-12-06
 ### Added
 - **Motorcycle** in Record: big live speed, top and average speed, altitude and climb, a 4-second speed window and

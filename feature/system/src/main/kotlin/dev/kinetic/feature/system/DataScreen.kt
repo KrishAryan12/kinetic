@@ -78,6 +78,8 @@ class DataViewModel @Inject constructor(
 ) : ViewModel() {
     val stepGoal: StateFlow<Int> = settings.stepGoal.stateIn(viewModelScope, SharingStarted.Eagerly, 8000)
     fun setStepGoal(v: Int) = viewModelScope.launch { settings.setStepGoal(v) }
+    val heartAlerts = settings.heartAlerts.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    fun setHeartAlerts(on: Boolean, high: Int, low: Int) = viewModelScope.launch { settings.setHeartAlerts(on, high, low) }
 
     private val today = repo.today()
     val reports: StateFlow<Pair<Report, Report>?> = combine(explore.result, repo.activities(repo.dayStartMs(today.minusDays(70)), System.currentTimeMillis())) { r, acts ->
@@ -201,6 +203,34 @@ fun DataRoute(onBack: () -> Unit, vm: DataViewModel = hiltViewModel()) {
                     }
                 }
                 Text("Fills the step ring on the home-screen widget. Pick something you hit on a normal day, then nudge it.", style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(top = Space.s))
+            }
+        }
+
+        SectionLabel("Heart rate alerts")
+        val ha by vm.heartAlerts.collectAsStateWithLifecycle()
+        ha?.let { h ->
+            KCard(Modifier.fillMaxWidth()) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Notify me", style = KineticType.bodyStrong, color = c.text)
+                            Text("Above ${h.high} or below ${h.low} bpm for 10 min while inactive", style = KineticType.micro, color = c.textDim)
+                        }
+                        dev.kinetic.designsystem.SoftSwitch(h.on, { vm.setHeartAlerts(it, h.high, h.low) })
+                    }
+                    if (h.on) listOf(Triple("High", h.high, 10), Triple("Low", h.low, 5)).forEach { (label, v, step) ->
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = Space.s)) {
+                            Text("$label · $v bpm", style = KineticType.body, color = c.text, modifier = Modifier.weight(1f))
+                            listOf(-step to "−", step to "+").forEach { (d, t) ->
+                                Box(Modifier.padding(start = Space.s).size(40.dp).clip(dev.kinetic.designsystem.Radius.pill).background(c.surfaceHigh)
+                                    .pressable({ if (label == "High") vm.setHeartAlerts(true, v + d, h.low) else vm.setHeartAlerts(true, h.high, v + d) }, "$label limit $t", scale = 0.9f), contentAlignment = Alignment.Center) {
+                                    Text(t, style = KineticType.headline, color = c.text)
+                                }
+                            }
+                        }
+                    }
+                    Text("Checked on the phone after each sync; workouts, recordings, sleep and walking about are left out. A notice, not a diagnosis.", style = KineticType.micro, color = c.textDim, modifier = Modifier.padding(top = Space.s))
+                }
             }
         }
 

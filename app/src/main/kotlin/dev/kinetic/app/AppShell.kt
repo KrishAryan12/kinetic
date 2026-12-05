@@ -106,6 +106,7 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
         profile = { nav.navigate("profile") },
         record = { nav.navigate("record") },
         day = { nav.navigate("day") },
+        week = { nav.navigate("week") },
     )
     val openActivity: (String) -> Unit = { key -> nav.navigate("activity/" + android.net.Uri.encode(key)) }
     val logNav = LogNav(
@@ -149,6 +150,8 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
                 GuideScreen(GuideNav(tab = { r -> nav.popBackStack(); tab(r) }, go = { r -> nav.navigate(r) }, back = { nav.popBackStack() }))
             }
             screen("live") { dev.kinetic.feature.log.LiveRoute(onBack = { nav.popBackStack() }) }
+            screen("week") { dev.kinetic.feature.today.WeekRoute(onBack = { nav.popBackStack() }) }
+            screen("sleepprofile") { dev.kinetic.feature.today.SleepProfileRoute(onBack = { nav.popBackStack() }) }
             screen("day") { dev.kinetic.feature.today.DayMotionRoute(onBack = { nav.popBackStack() }, onActivity = openActivity) }
             screen("profile") { dev.kinetic.feature.system.ProfileRoute(onBack = { nav.popBackStack() }) }
             screen("record") {
@@ -174,7 +177,7 @@ fun AppShell(pendingRoute: kotlinx.coroutines.flow.MutableStateFlow<String?> = k
                 ActivityRoute(onBack = { nav.popBackStack() }, onEdit = { id -> nav.navigate("editor?kind=ACTIVITY&id=$id") })
             }
             screen("metric/{key}") { MetricRoute(onBack = { nav.popBackStack() }) }
-            screen("sleep") { SleepRoute(onBack = { nav.popBackStack() }) }
+            screen("sleep") { SleepRoute(onBack = { nav.popBackStack() }, onProfile = { nav.navigate("sleepprofile") }) }
             screen("recovery") { RecoveryRoute(onBack = { nav.popBackStack() }) }
         }
 

@@ -100,3 +100,7 @@
 | 2026-12-06 | Live sync reaches back to the newest stored sample (max 6 h) | Watches upload in bursts; a fixed 90-min overlap skipped late uploads, which looked like a stalled heart rate |
 | 2026-12-06 | Opening the app runs a live pass first; full sync only if the last is > 30 min old | The full sync on every open held the lock for minutes and blocked live data and pull to refresh |
 | 2026-12-06 | Court sports analysed from heart rate only (games, breaks, recovery, fade) | That's what a wrist band can honestly see; no shot detection is claimed |
+| 2026-12-06 | Weekly goal % averages goals each capped at 100 % | Beating one goal shouldn't hide missing another; individual rings still show > 100 % |
+| 2026-12-06 | Training plan budgets zone minutes, redistributes what's left, caps today by Coach level | Adapts to missed days and recovery without a cloud model; transparent arithmetic |
+| 2026-12-06 | Sleep profile needs 14 main sleeps in 30 days; ranges are labelled general adult guidance | Too few nights make consistency and stage shares noise; no medical claims |
+| 2026-12-06 | Heart alerts: >high or <low for 10 min, excluding workouts (±), sleep and hours with 300+ steps; once per stretch | Mirrors watch-style notifications while avoiding exercise and sleep false alarms |

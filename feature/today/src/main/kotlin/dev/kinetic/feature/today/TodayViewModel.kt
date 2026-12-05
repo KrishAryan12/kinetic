@@ -53,6 +53,10 @@ sealed interface TodayUi {
         val bed: dev.kinetic.analytics.Coach.Bed? = null,
         /** Last week's story, shown Monday to Wednesday. */
         val week: dev.kinetic.analytics.Report? = null,
+        /** This week against your goals, with percentages. */
+        val goals: dev.kinetic.analytics.WeekGoals? = null,
+        /** This week's adaptive training plan. */
+        val fitness: dev.kinetic.analytics.FitnessPlan? = null,
     ) : TodayUi
 }
 
@@ -118,6 +122,28 @@ class TodayData @Inject constructor(
         return if (scope != null) withExtras.shareIn(scope, SharingStarted.WhileSubscribed(5_000), 1) else withExtras
     }
 
+    /** What weekly goals and the training plan need: three weeks of zone minutes, a week of steps and sleep, six weeks of activities, today's hourly steps. */
+    class WeekRaw(
+        val zone: List<DayValue>, val steps: List<DayValue>, val sleep: List<DayValue>,
+        val exercise: List<dev.kinetic.analytics.ExerciseDay>, val sports: List<Pair<String, dev.kinetic.analytics.Category>>, val hourly: List<Double?>,
+    )
+
+    fun weekRaw(date: LocalDate): Flow<WeekRaw> {
+        val start = repo.dayStartMs(date); val end = repo.dayStartMs(date.plusDays(1))
+        val zone = java.time.ZoneId.systemDefault()
+        val acts = repo.activities(start - 42 * 86_400_000L, end).map { l ->
+            val real = l.filter { !it.rejected && !it.needsConfirm && it.type != "MOTORCYCLE" }
+            val ex = real.groupBy { java.time.Instant.ofEpochMilli(it.startMs).atZone(zone).toLocalDate().toEpochDay() }
+                .map { (d, xs) -> dev.kinetic.analytics.ExerciseDay(d, xs.sumOf { it.minutes }) }
+            val sports = real.groupingBy { it.label to it.category }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
+            ex to sports
+        }
+        return combine(
+            repo.dailySum(HealthType.ACTIVE_ZONE_MINUTES, 22, date), repo.dailySum(HealthType.STEPS, 8, date), repo.sleepMinutes(8, date),
+            acts, repo.hourly(HealthType.STEPS, start),
+        ) { z, s, sl, (ex, sp), h -> WeekRaw(z, s, sl, ex, sp, h) }
+    }
+
     /** [core] plus the calendar plan, morning brief and Coach. Shared across screens; [scope] is kept for callers. */
     @Suppress("UNUSED_PARAMETER")
     fun full(date: LocalDate, scope: CoroutineScope): Flow<TodayUi> = shared.getOrPut(date) {
@@ -167,6 +193,18 @@ class TodayViewModel @Inject constructor(private val data: TodayData, settings: 
         // Only the clock moves each minute; the queries above rebuild when the date changes.
         .combine(minute) { ui, t -> if (ui is TodayUi.Ready) ui.copy(nowMs = t) else ui }
         .combine(settings.stepGoal) { ui, g -> if (ui is TodayUi.Ready) ui.copy(stepGoal = g) else ui }
+        .combine(minute.map { data.today() }.distinctUntilChanged().flatMapLatest { data.weekRaw(it) }) { ui, w -> if (ui is TodayUi.Ready) withWeek(ui, w) else ui }
         .combine(settings.fakeMode) { ui, fake -> if (ui is TodayUi.Ready) ui.copy(fake = fake) else if (ui is TodayUi.Empty) TodayUi.Empty(fake) else ui }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayUi.Loading)
+
+    private fun withWeek(u: TodayUi.Ready, w: TodayData.WeekRaw): TodayUi.Ready {
+        val now = java.time.Instant.ofEpochMilli(u.nowMs).atZone(java.time.ZoneId.systemDefault())
+        val sleepGoal = (u.facts.sleepNeedMin ?: 420).coerceIn(360, 540)
+        val goals = dev.kinetic.analytics.Goals.week(u.date, (now.hour * 60 + now.minute) / 1440.0, w.zone, w.steps, w.sleep, w.exercise, u.stepGoal, sleepGoal, w.hourly)
+        // Completed weeks before this one, for the plan's target.
+        val ws = goals.weekStart.toEpochDay()
+        val past = listOf(ws - 14, ws - 7).map { s -> w.zone.filter { it.epochDay in s until s + 7 } }.filter { l -> l.count { it.value != null } >= 5 }.map { l -> l.sumOf { it.value ?: 0.0 } }
+        val plan = dev.kinetic.analytics.FitnessPlans.week(u.date, past, w.zone.associate { it.epochDay to (it.value ?: 0.0) }, w.sports, u.coach?.level)
+        return u.copy(goals = goals, fitness = plan)
+    }
 }

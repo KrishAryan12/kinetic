@@ -89,6 +89,16 @@ class Settings(private val context: Context) {
     val kcalGoal: Flow<Int?> = context.dataStore.data.map { it[kcalGoalKey] }
     suspend fun setKcalGoal(v: Int?) { context.dataStore.edit { if (v == null) it.remove(kcalGoalKey) else it[kcalGoalKey] = v.coerceIn(800, 6000) } }
 
+    /** Heart-rate alerts (high/low while inactive): on by default, with limits in bpm. */
+    private val hrAlertOnKey = androidx.datastore.preferences.core.booleanPreferencesKey("hr_alert_on")
+    private val hrHighKey = intPreferencesKey("hr_alert_high")
+    private val hrLowKey = intPreferencesKey("hr_alert_low")
+    private val hrLastKey = androidx.datastore.preferences.core.longPreferencesKey("hr_alert_last")
+    data class HeartAlertPrefs(val on: Boolean, val high: Int, val low: Int, val lastNotifiedMs: Long)
+    val heartAlerts: Flow<HeartAlertPrefs> = context.dataStore.data.map { HeartAlertPrefs(it[hrAlertOnKey] ?: true, it[hrHighKey] ?: 120, it[hrLowKey] ?: 40, it[hrLastKey] ?: 0L) }
+    suspend fun setHeartAlerts(on: Boolean, high: Int, low: Int) { context.dataStore.edit { it[hrAlertOnKey] = on; it[hrHighKey] = high.coerceIn(90, 180); it[hrLowKey] = low.coerceIn(30, 60) } }
+    suspend fun setHeartAlertNotified(ms: Long) { context.dataStore.edit { it[hrLastKey] = ms } }
+
     suspend fun isFake() = fakeMode.first()
     suspend fun setFake(on: Boolean) { context.dataStore.edit { it[fakeKey] = on } }
     suspend fun setLastConsent(ms: Long) { context.dataStore.edit { it[consentKey] = ms } }
