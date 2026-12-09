@@ -4,6 +4,12 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-09
+### Fixed
+- **Sign in again from pull to refresh**: when Google Health's grant has expired (Testing-mode grants last about 7 days),
+  pulling to refresh now reopens Google's sign-in sheet, including after it was dismissed once. The old message pointed
+  to a menu that doesn't exist.
+
 ## [0.14.0] - 2026-12-06
 ### Added
 - **Weekly goals with percentages** on Today: zone minutes (150 a week), exercise days (5), steps (your daily goal

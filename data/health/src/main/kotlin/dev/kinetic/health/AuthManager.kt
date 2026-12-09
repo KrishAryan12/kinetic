@@ -101,6 +101,17 @@ class AuthManager(private val context: Context, private val clock: () -> Long = 
         }
     }
 
+    /**
+     * Ask again from scratch. A dismissed consent sheet leaves the state at NeedsConsent with the same intent, which the
+     * Activity never relaunches, so clear the state first: the fresh NeedsConsent that follows is a new emission and
+     * brings the sheet back. Silent when the grant is still valid (it just becomes SignedIn).
+     */
+    suspend fun reconnect() {
+        cached = null; writeCached = null
+        _state.value = AuthState.Unknown
+        runCatching { token() }
+    }
+
     /** Forget the in-memory token, e.g. after a 401. */
     fun invalidate() { cached = null; writeCached = null }
 

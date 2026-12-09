@@ -9,7 +9,11 @@ import javax.inject.Singleton
 
 /** Pull to refresh: the fast pass (heart, steps, distance, energy, zone minutes) right now, in the foreground. */
 @Singleton
-class AppSyncTrigger @Inject constructor(@ApplicationContext private val ctx: Context, private val runner: SyncRunner) : SyncTrigger {
+class AppSyncTrigger @Inject constructor(
+    @ApplicationContext private val ctx: Context,
+    private val runner: SyncRunner,
+    private val auth: dev.kinetic.health.AuthManager,
+) : SyncTrigger {
     override val busy: StateFlow<String?> = runner.busy
 
     override suspend fun refresh(): String {
@@ -19,7 +23,8 @@ class AppSyncTrigger @Inject constructor(@ApplicationContext private val ctx: Co
         val lastFull = runner.lastFullSyncMs()
         if (lastFull == null || System.currentTimeMillis() - lastFull > 15 * 60_000L) SyncScheduler.syncNow(ctx, "pull-full")
         return when (r) {
-            is SyncRunner.Pull.SignIn -> "Google Health needs you to sign in again (System › Account)"
+            // Reopen Google's sign-in sheet right here (MainActivity shows it); the sync resumes once it's approved.
+            is SyncRunner.Pull.SignIn -> { auth.reconnect(); "Google Health needs you to sign in again; approve the Google prompt" }
             is SyncRunner.Pull.StillBusy -> "Still syncing everything; new data lands as it arrives"
             is SyncRunner.Pull.TimedOut -> "Google Health is slow right now; trying again in the background"
             is SyncRunner.Pull.Done -> when {
