@@ -9,6 +9,10 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 - **Steps and distance ran high.** When the band and the phone both counted a minute, Kinetic kept the larger reading,
   which put totals about 4 % above Health Connect (what other apps read). The band now owns a minute; the Fit app and
   the phone's counter only fill minutes the band has no record for (IntervalMerge v2).
+  A zero from the band counts as no data, as in Health Connect, so the phone can fill that minute.
+- **"Sign in again" with no prompt.** Google can reject a stored access token while your sign-in is still fine. Kinetic
+  took that as a sign-in problem and showed a message with nothing to tap; the next pull worked. It now drops the
+  rejected token and retries once on its own, and only asks you to sign in if the retry is rejected too.
 
 ## [0.14.1] - 2026-12-09
 ### Fixed

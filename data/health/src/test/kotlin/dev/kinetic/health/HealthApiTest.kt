@@ -49,4 +49,24 @@ class HealthApiTest {
         assertTrue(r.isFilterRejected)
         assertEquals(1, server.requestCount) // 400 is not retried
     }
+
+    @Test fun rejectedTokenIsReplacedAndRetriedOnce() = runTest {
+        server.enqueue(MockResponse.Builder().code(401).body("{}").build())
+        server.enqueue(MockResponse.Builder().code(200).body("""{"dataPoints":[]}""").build())
+        var n = 0; var dropped = 0
+        val api = HealthApi(OkHttpClient(), { "t${++n}" }, server.url("/v4").toString().trimEnd('/'), sleep = { }, onUnauthorized = { dropped++ })
+        assertTrue(api.list(HealthType.STEPS, null, 10, null) is ApiResult.Ok)
+        assertEquals(1, dropped)
+        assertEquals("Bearer t1", server.takeRequest().headers["Authorization"])
+        assertEquals("Bearer t2", server.takeRequest().headers["Authorization"])
+    }
+
+    @Test fun aSecondRejectionStillReportsSignIn() = runTest {
+        server.enqueue(MockResponse.Builder().code(401).body("{}").build())
+        server.enqueue(MockResponse.Builder().code(401).body("{}").build())
+        val api = HealthApi(OkHttpClient(), { "t" }, server.url("/v4").toString().trimEnd('/'), sleep = { })
+        val r = api.list(HealthType.STEPS, null, 10, null) as ApiResult.Err
+        assertTrue(r.isAuth)
+        assertEquals(2, server.requestCount)
+    }
 }

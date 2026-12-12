@@ -101,7 +101,7 @@ class SyncRunner @Inject constructor(
         val db = holder.get(fake) // first: every repository flow waits for an open database
         if (trigger != "foreground") runCatching { widget.refresh() }
         val store = RoomSyncStore(db)
-        val source = if (fake) FakeHealthSource(ZoneId.systemDefault()) else HealthApi(http, { auth.token() })
+        val source = if (fake) FakeHealthSource(ZoneId.systemDefault()) else HealthApi(http, { auth.token() }, onUnauthorized = { auth.invalidate() })
         val engine = SyncEngine(source, store, { ZoneId.systemDefault() }, { System.currentTimeMillis() })
         // 90 minutes, not the full sync's 6 hours: re-fetching 6 h of heart rate every minute was thousands of
         // points parsed and rewritten into the encrypted database each time. The hourly full sync keeps the 6 h net.
@@ -127,7 +127,7 @@ class SyncRunner @Inject constructor(
         val fake = settings.isFake()
         val db = holder.get(fake)
         val store = RoomSyncStore(db)
-        val source = if (fake) FakeHealthSource(ZoneId.systemDefault()) else HealthApi(http, { auth.token() })
+        val source = if (fake) FakeHealthSource(ZoneId.systemDefault()) else HealthApi(http, { auth.token() }, onUnauthorized = { auth.invalidate() })
         val engine = SyncEngine(source, store, { ZoneId.systemDefault() }, { System.currentTimeMillis() })
         val t0 = System.currentTimeMillis()
         // Time-boxed under WorkManager's 10-minute limit. Progress is saved per type, so a cut-short run resumes.
@@ -175,7 +175,7 @@ class SyncRunner @Inject constructor(
         if (!settings.writeBack.first()) return null
         val fake = settings.isFake()
         val store = RoomWriteStore(holder.get(fake))
-        val api = if (fake) FakeWriter() else HealthApi(http, { auth.writeToken() })
+        val api = if (fake) FakeWriter() else HealthApi(http, { auth.writeToken() }, onUnauthorized = { auth.invalidate() })
         return WriteBackEngine(api, store, { System.currentTimeMillis() }).run()
     }
 }

@@ -77,4 +77,10 @@ class IntervalMergeTest {
         val phone = minutes("HEALTH_CONNECT|PASSIVELY_MEASURED|PHONE|com.android.healthconnect.phone", 0, 10, 90.0)
         assertEquals(400.0, IntervalMerge.total(fit + phone, t0, t0 + 10 * m)!!, 1e-6)
     }
+
+    @Test fun `a zero from the band does not block the phone`() {
+        val band = minutes("FITBIT|PASSIVELY_MEASURED||", 0, 10, 0.0)
+        val phone = minutes("HEALTH_CONNECT|PASSIVELY_MEASURED|PHONE|com.android.healthconnect.phone", 0, 10, 20.0)
+        assertEquals(200.0, IntervalMerge.total(band + phone, t0, t0 + 10 * m)!!, 1e-6)
+    }
 }

@@ -57,6 +57,8 @@ class HealthApi(
     private val token: suspend () -> String,
     private val baseUrl: String = "https://health.googleapis.com/v4",
     private val sleep: suspend (Long) -> Unit = { delay(it) },
+    /** Called when Google rejects the access token (401): drop the cached one so the retry gets a fresh token. */
+    private val onUnauthorized: () -> Unit = {},
 ) : HealthSource, HealthWriter {
     private val json = Json { ignoreUnknownKeys = true }
     private val jsonType = "application/json; charset=utf-8".toMediaType()
@@ -124,12 +126,22 @@ class HealthApi(
 
     private suspend fun once(build: () -> Request.Builder): ApiResult = withContext(Dispatchers.IO) {
         try {
-            val req = build().header("Authorization", "Bearer ${token()}").header("Accept", "application/json").build()
-            http.newCall(req).execute().use { resp ->
-                val text = resp.body.string()
-                if (resp.isSuccessful) ApiResult.Ok(if (text.isBlank()) JsonObject(emptyMap()) else json.parseToJsonElement(text).jsonObject)
-                else parseError(resp.code, text)
+            var refreshed = false
+            while (true) {
+                val req = build().header("Authorization", "Bearer ${token()}").header("Accept", "application/json").build()
+                val r = http.newCall(req).execute().use { resp ->
+                    val text = resp.body.string()
+                    when {
+                        resp.isSuccessful -> ApiResult.Ok(if (text.isBlank()) JsonObject(emptyMap()) else json.parseToJsonElement(text).jsonObject)
+                        else -> parseError(resp.code, text)
+                    }
+                }
+                // A cached access token can expire or be revoked while the sign-in itself is fine. Get a fresh one and
+                // try once more before reporting that the user must sign in (it used to say so, with no prompt to show).
+                if (r is ApiResult.Err && r.code == 401 && !refreshed) { refreshed = true; onUnauthorized(); continue }
+                return@withContext r
             }
+            @Suppress("UNREACHABLE_CODE") error("unreachable")
         } catch (e: AuthRequiredException) {
             throw e
         } catch (e: IOException) {

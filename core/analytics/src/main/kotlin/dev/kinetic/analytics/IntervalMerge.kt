@@ -49,8 +49,10 @@ object IntervalMerge {
                 }
                 for (j in 0 until nt) {
                     val k = touched[j]; val v = acc[k]
-                    // A better-ranked source owns the minute outright; equal ranks keep the larger reading.
-                    if (rank < bestRank[k]) { best[k] = v; bestRank[k] = rank }
+                    // A better-ranked source owns the minute outright; equal ranks keep the larger reading. A zero reading
+                    // counts as no data (as in Health Connect), so a lower-ranked source can still fill that minute.
+                    if (best[k].isNaN()) { best[k] = v; bestRank[k] = rank }
+                    else if (v > 0.0 && (best[k] == 0.0 || rank < bestRank[k])) { best[k] = v; bestRank[k] = rank }
                     else if (rank == bestRank[k] && v > best[k]) best[k] = v
                     acc[k] = 0.0
                 }
