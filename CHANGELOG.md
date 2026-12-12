@@ -4,6 +4,12 @@ All notable changes to Kinetic. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-13
+### Fixed
+- **Steps and distance ran high.** When the band and the phone both counted a minute, Kinetic kept the larger reading,
+  which put totals about 4 % above Health Connect (what other apps read). The band now owns a minute; the Fit app and
+  the phone's counter only fill minutes the band has no record for (IntervalMerge v2).
+
 ## [0.14.1] - 2026-12-09
 ### Fixed
 - **Sign in again from pull to refresh**: when Google Health's grant has expired (Testing-mode grants last about 7 days),

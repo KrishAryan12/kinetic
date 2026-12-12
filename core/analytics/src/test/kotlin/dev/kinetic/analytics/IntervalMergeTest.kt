@@ -59,4 +59,22 @@ class IntervalMergeTest {
         val b = Span(t0 + m + half, t0 + 2 * m + half, 60.0, "band")
         assertEquals(120.0, IntervalMerge.total(listOf(a, b), t0, t0 + 3 * m)!!, 1e-6)
     }
+
+    @Test fun `a better ranked source owns the minute even when a lower one read higher`() {
+        val band = minutes("FITBIT|PASSIVELY_MEASURED||", 0, 10, 60.0)
+        val phone = minutes("HEALTH_CONNECT|PASSIVELY_MEASURED|PHONE|com.android.healthconnect.phone", 0, 10, 90.0)
+        assertEquals(600.0, IntervalMerge.total(band + phone, t0, t0 + 10 * m)!!, 1e-6)
+    }
+
+    @Test fun `a lower ranked source fills minutes the band has no record for`() {
+        val band = minutes("FITBIT|PASSIVELY_MEASURED||", 0, 5, 60.0)
+        val phone = minutes("HEALTH_CONNECT|PASSIVELY_MEASURED|PHONE|com.android.healthconnect.phone", 0, 10, 90.0)
+        assertEquals(5 * 60.0 + 5 * 90.0, IntervalMerge.total(band + phone, t0, t0 + 10 * m)!!, 1e-6)
+    }
+
+    @Test fun `fit app ranks between the band and the phone`() {
+        val fit = minutes("HEALTH_CONNECT|UNKNOWN||com.google.android.apps.fitness", 0, 10, 40.0)
+        val phone = minutes("HEALTH_CONNECT|PASSIVELY_MEASURED|PHONE|com.android.healthconnect.phone", 0, 10, 90.0)
+        assertEquals(400.0, IntervalMerge.total(fit + phone, t0, t0 + 10 * m)!!, 1e-6)
+    }
 }

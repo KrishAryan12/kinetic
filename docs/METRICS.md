@@ -133,19 +133,21 @@ lags up to 7 days let slow trends and chance through:
 Tested in `RelationsV2Test`: a planted next-morning effect is found and replicated with a negative range, and two
 series sharing only a trend (v1 calls it solid) produce no v2 finding.
 
-## IntervalMerge v1 (`analytics/IntervalMerge.kt`): steps and distance totals
+## IntervalMerge v2 (`analytics/IntervalMerge.kt`): steps and distance totals
 
 Google Health stores one record stream per source. When the phone and the band both count steps, their records
 overlap, and a plain sum counts the same walk twice. v0.9 did exactly that (13,885 steps shown against 6,905 in Google
-Health). v1 merges the sources the way Google's own app does:
+Health). IntervalMerge merges the sources the way Health Connect does:
 
 1. Each source's records are split into **layers** of non-overlapping intervals. A source that re-reports a span at a
    different granularity becomes a second layer, not an addition.
 2. Each layer spreads every record's value over the minutes it covers, in proportion to the overlap.
-3. Each minute takes the **largest** value among all layers of all sources; the day total is the sum of those minutes.
-   Range edges that cut a minute take a proportional share.
+3. Each minute takes the value of its **best-ranked source** (Fitbit band, then the Fit app, then the phone's own
+   counter; equal ranks take the larger value); the day total is the sum of those minutes. Range edges that cut a
+   minute take a proportional share. v1 took the largest value across all sources, about 4 % above Health Connect
+   (4,298 against 4,064 on 12 Dec 2026), which is what the stepathon app reads.
 
-So a minute seen by both devices counts once, and a minute only the phone saw (band off the wrist) still counts.
+So a minute seen by both devices counts once, as the band saw it, and a minute only the phone saw (band off the wrist) still counts.
 Local days use the offset of the record each minute came from. No records means missing, never zero.
 Used for: Today steps, metric detail, Explore, reports, activity detail (steps, distance) and the widget.
 Tested in `IntervalMergeTest`.

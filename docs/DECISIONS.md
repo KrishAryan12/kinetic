@@ -104,3 +104,4 @@
 | 2026-12-06 | Training plan budgets zone minutes, redistributes what's left, caps today by Coach level | Adapts to missed days and recovery without a cloud model; transparent arithmetic |
 | 2026-12-06 | Sleep profile needs 14 main sleeps in 30 days; ranges are labelled general adult guidance | Too few nights make consistency and stage shares noise; no medical claims |
 | 2026-12-06 | Heart alerts: >high or <low for 10 min, excluding workouts (±), sleep and hours with 300+ steps; once per stretch | Mirrors watch-style notifications while avoiding exercise and sleep false alarms |
+| 2026-12-13 | IntervalMerge v2: the best-ranked source owns a minute (band, Fit app, phone) instead of the largest value across sources | Max-of-all ran 4 % above Health Connect (4,298 vs 4,064 steps), the total other apps read; ranking mirrors the order set in Health Connect |
